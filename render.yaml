@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: innovaccer-assignment
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: innovaccer-assignment-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: innovaccer-assignment-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: innovaccer-assignment-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: innovaccer-assignment-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: innovaccer-assignment-db
+          property: password
+
+databases:
+  - name: innovaccer-assignment-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "18"
+    ipAllowList: []
