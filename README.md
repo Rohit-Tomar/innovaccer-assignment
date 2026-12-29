@@ -68,5 +68,6 @@ docker run --rm --env-file .env -e DB_HOST=host.docker.internal -p 8080:8080 ass
 ## Deployment
 
 `render.yaml` defines a free web service and a free PostgreSQL database on Render.
-Every push to `main` deploys automatically. On the free plan the app sleeps after
+Every push to `main` deploys automatically to
+https://innovaccer-assignment.onrender.com (health check: `/api/health`). On the free plan the app sleeps after
 15 minutes without requests, and the next request takes about a minute.
