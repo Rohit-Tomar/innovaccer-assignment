@@ -11,19 +11,33 @@ Java 17, Spring Boot 4.1.4, Maven.
 docker run -d --name postgres -e POSTGRES_USER=app -e POSTGRES_PASSWORD=change-me -p 127.0.0.1:5432:5432 postgres:18
 ```
 
-## Configuration
+## Setup files
 
-Settings come from environment variables. For local runs, copy `.env.example` to
-`.env` and edit it. `.env` is ignored by git.
+| File | What it does |
+|---|---|
+| `src/main/resources/application.yml` | Application settings. Reads the environment variables below. |
+| `.env.example` | Template for local settings. Copy it to `.env`. |
+| `Dockerfile` | Builds the jar with Maven, then runs it on a Java 17 runtime as a non-root user. |
+| `.dockerignore` | Keeps `.env`, git data and build output out of the image. |
+| `render.yaml` | Defines the Render web service and PostgreSQL database, both on the free plan. |
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `DB_HOST` | `localhost` | Database host |
-| `DB_PORT` | `5432` | Database port |
-| `DB_NAME` | `postgres` | Database name |
-| `DB_USERNAME` | none | Database user |
-| `DB_PASSWORD` | none | Database password |
-| `PORT` | `8080` | HTTP port |
+## Environment variables
+
+| Variable | Purpose | Local (`.env`) | Render |
+|---|---|---|---|
+| `DB_HOST` | Database host | `localhost` (default) | Filled in from the database |
+| `DB_PORT` | Database port | `5432` (default) | Filled in from the database |
+| `DB_NAME` | Database name | `postgres` (default) | Filled in from the database |
+| `DB_USERNAME` | Database user | Your local user | Filled in from the database |
+| `DB_PASSWORD` | Database password | Your local password | Filled in from the database |
+| `PORT` | HTTP port | `8080` (default) | Set by Render |
+
+- **Local:** copy `.env.example` to `.env` and set the user and password to match your
+  PostgreSQL. The app reads `.env` when it starts from the project folder.
+- **Render:** nothing is typed by hand. `render.yaml` links each `DB_*` variable to the
+  database. The values are in the Render dashboard, under the web service's Environment tab.
+
+Passwords are never committed. `.env` is ignored by git.
 
 ## Run
 
@@ -67,7 +81,13 @@ docker run --rm --env-file .env -e DB_HOST=host.docker.internal -p 8080:8080 ass
 
 ## Deployment
 
-`render.yaml` defines a free web service and a free PostgreSQL database on Render.
-Every push to `main` deploys automatically to
-https://innovaccer-assignment.onrender.com (health check: `/api/health`). On the free plan the app sleeps after
-15 minutes without requests, and the next request takes about a minute.
+Live URL: https://innovaccer-assignment.onrender.com/api/health
+
+Every push to `main` builds the `Dockerfile` on Render and deploys it. The new version
+goes live only after `/api/health` responds successfully, which includes a database check.
+
+Free plan limits:
+
+- The app sleeps after 15 minutes without requests. The next request takes about a minute.
+- The database expires 30 days after it was created (on 29 January 2027).
+- The database accepts connections only from inside Render, not from a local machine.
