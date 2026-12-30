@@ -14,13 +14,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AdminController {
 
+	private static final String ADMIN_PATH = "/admin";
+	private static final Resource ADMIN_PAGE = new ClassPathResource("pages/admin.html");
+
 	@GetMapping("/")
 	public ResponseEntity<Void> home() {
-		return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/admin")).build();
+		return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(ADMIN_PATH)).build();
 	}
 
-	@GetMapping(path = "/admin", produces = MediaType.TEXT_HTML_VALUE)
+	@GetMapping(path = ADMIN_PATH, produces = MediaType.TEXT_HTML_VALUE)
 	public Resource admin() {
-		return new ClassPathResource("pages/admin.html");
+		return ADMIN_PAGE;
 	}
 }

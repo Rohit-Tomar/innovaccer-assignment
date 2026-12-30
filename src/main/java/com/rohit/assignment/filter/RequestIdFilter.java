@@ -15,17 +15,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Puts one ID on every log line of a request. We always create it: an ID sent by a caller could contain PHI. */
 @Component
-@Order(10)
+@Order(FilterOrder.REQUEST_ID)
 public class RequestIdFilter extends OncePerRequestFilter {
 
-	private static final String NAME = "requestId";
+	private static final String HEADER = "X-Request-Id";
+	private static final String LOG_FIELD = "requestId";
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
 		String id = UUID.randomUUID().toString();
-		response.setHeader("X-Request-Id", id);
-		try (MDC.MDCCloseable ignored = MDC.putCloseable(NAME, id)) {
+		response.setHeader(HEADER, id);
+		try (MDC.MDCCloseable ignored = MDC.putCloseable(LOG_FIELD, id)) {
 			chain.doFilter(request, response);
 		}
 	}

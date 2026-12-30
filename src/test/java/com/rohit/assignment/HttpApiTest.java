@@ -99,6 +99,17 @@ class HttpApiTest extends IntegrationTest {
 		assertThat(send("GET", path, null, BodyPublishers.noBody()).statusCode()).isEqualTo(200);
 	}
 
+	/** The call that tells an operator whether the app is running and connected to its database. */
+	@Test
+	void readinessShowsThatTheDatabaseIsUpWithoutDetails() throws Exception {
+		HttpResponse<String> response = send("GET", "/health/readiness", null, BodyPublishers.noBody());
+		assertThat(response.statusCode()).isEqualTo(200);
+		JsonNode health = JSON.readTree(response.body());
+		assertThat(health.get("status").asString()).isEqualTo("UP");
+		assertThat(health.get("components").get("db").get("status").asString()).isEqualTo("UP");
+		assertThat(response.body()).doesNotContain("details", "jdbc:", "PostgreSQL");
+	}
+
 	@Test
 	void aKeyOpensOnlyItsOwnPlan() throws Exception {
 		ingest("2026-12-21", member("A"));

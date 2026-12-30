@@ -1,6 +1,7 @@
 package com.rohit.assignment.config;
 
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.MonthDay;
 import java.time.format.DateTimeFormatter;
 
@@ -14,14 +15,16 @@ public record MeasureDefinition(@NotBlank String code, @Valid @NotNull WindowSta
 
 	public boolean covers(LocalDate serviceDate, int measureYear) {
 		LocalDate start = windowStart.inYear(measureYear);
-		LocalDate end = LocalDate.of(measureYear, 12, 31);
+		LocalDate end = LocalDate.of(measureYear, Month.DECEMBER, 31);
 		return !serviceDate.isBefore(start) && !serviceDate.isAfter(end);
 	}
 
 	public record WindowStart(int yearOffset, @NotNull @Pattern(regexp = "(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])") String monthDay) {
 
+		private static final DateTimeFormatter MONTH_DAY = DateTimeFormatter.ofPattern("MM-dd");
+
 		LocalDate inYear(int measureYear) {
-			return MonthDay.parse(monthDay, DateTimeFormatter.ofPattern("MM-dd")).atYear(measureYear + yearOffset);
+			return MonthDay.parse(monthDay, MONTH_DAY).atYear(measureYear + yearOffset);
 		}
 	}
 }
