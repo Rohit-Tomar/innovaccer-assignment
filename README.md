@@ -1,11 +1,28 @@
 # Magnolia Bay: member ingest-and-merge service
 
-Reads messy member and claim exports, builds **one golden record per real person**, and serves a ranked call list.
-Sending the same file again changes nothing.
+## What this is
 
-- **Live:** https://innovaccer-assignment.onrender.com/admin (the API key is in the written answer)
-- **Stack:** Java 17, Spring Boot 4.1, PostgreSQL 18, Flyway, Docker, Render free plan
-- The free app sleeps after 15 minutes; the first request can then take over a minute.
+Magnolia Bay is a (made-up) Medicaid health plan with 286,000 members. Its care managers phone members who are due for a
+diabetes check (GSD) or a breast cancer screening (BCS-E). Member data arrives from a vendor as JSON pages. It has
+duplicates, mixed formats and people who must not be called.
+
+This backend service:
+
+1. reads the member pages and the recent-claims file,
+2. builds **one golden record per real person**,
+3. leaves out people who opted out or have died, and gaps that a claim already closed,
+4. returns a ranked call list for each care manager.
+
+Sending the same file again changes nothing. There is no worklist screen: other apps use the API, and `/admin` shows counts.
+
+**Live app:** https://innovaccer-assignment.onrender.com/admin (the API key is in the written answer)
+
+**Stack:** Java 17, Spring Boot 4.1, PostgreSQL 18, Flyway, Docker, JUnit with Testcontainers
+
+**Contents:** [Results](#result-with-the-supplied-files) · [Architecture](#architecture) · [Deployment](#deployment) ·
+[Run it](#run-it) · [API](#api) · [Data issues](#data-issues-found) · [Assumptions](#assumptions-to-confirm) ·
+[Scaling note](#architecture-note-5-million-members-per-tenant) · [AI note](#ai-usage-note) ·
+[Cut list](#limits-and-cut-list)
 
 ## Result with the supplied files
 
@@ -19,6 +36,106 @@ Sending the same file again changes nothing.
 | Same six files loaded again | 0 inserted, every count identical |
 
 The supplied files are not in this repo. `samples/` holds made-up files with the same kinds of problems, and more.
+
+## Architecture
+
+One Spring Boot app and one PostgreSQL database. Nothing else is needed to run it.
+
+```mermaid
+flowchart TB
+    vendor["Export files<br/>member pages, claims"]
+    client["Care-management apps<br/>and AI agents"]
+    ops["Operations<br/>admin page, health, metrics"]
+
+    subgraph render["Render, Singapore, free plan"]
+        subgraph app["Web service: Spring Boot in Docker"]
+            filters["Filters<br/>request ID, API key gives tenant, body size"]
+            ingest["Ingest<br/>check rows, lock members, save raw rows"]
+            rebuild["Golden record rebuild<br/>match people, apply merge rules"]
+            read["Member lookup, worklist, status"]
+        end
+        db[("PostgreSQL 18<br/>raw rows, golden records,<br/>merge audit, dead letters")]
+    end
+
+    vendor -->|"POST /v1/ingestions"| filters
+    client -->|"POST /v1/members/lookup<br/>POST /v1/worklist/search"| filters
+    ops -->|"GET /v1/status"| filters
+    filters --> ingest
+    filters --> read
+    ingest --> rebuild
+    ingest -->|"raw rows, bad rows"| db
+    rebuild -->|"golden records, audit"| db
+    read -->|"one SQL query, no locks"| db
+```
+
+Someone (or a script such as `samples/load.sh`) sends the files. The service does not call the vendor API itself. Health,
+metrics and the empty admin page need no key.
+
+**One page, step by step** (steps 2 to 6 are one transaction: all of the page or nothing):
+
+1. The API key decides the tenant.
+2. Each row is checked. Bad rows are set aside with a reason.
+3. The members in the page are locked, so parallel files cannot mix.
+4. The original rows are saved. Rows seen before are skipped.
+5. IDs that belong to the same person are found, and that golden record is rebuilt from all saved rows.
+6. Every merge is written to the audit table, and the page is committed.
+
+**Code layout** (`src/main/java/com/rohit/assignment`):
+
+| Package | Job |
+|---|---|
+| `controller`, `dto` | HTTP endpoints, request and response shapes |
+| `security` | Request ID, API key and body-size filters |
+| `service` | Ingest, rebuild, lookup, worklist, status |
+| `mapper` | Source rows to models (one class per source version), database rows, responses |
+| `matching`, `rule` | Who is the same person; which value wins |
+| `lock`, `repository` | Postgres locks and SQL |
+| `exception`, `config`, `model` | Error format, checked settings, domain records |
+
+**Tables:** `source_record` (original rows), `golden_record` (one per person), `member_identity` (every member ID and its
+person), `merge_audit`, `dead_letter`, `ingest_run`. Every table has `tenant_id`, and so does every query.
+
+**Design decisions**
+
+- **Replay safe.** Each row is saved under a hash of its content. A known hash is skipped. If an old value returns in a
+  later snapshot (X, then Y, then X), its date moves forward, so the newest truth wins.
+- **Order does not matter.** A golden record is always rebuilt from all saved rows, so late files and undone merges work.
+- **Parallel files are safe.** Postgres advisory locks cover single members and single persons, across all app
+  instances. Files with different people do not wait for each other.
+- **Bad rows** go to `dead_letter` with a reason; the good rows of the page are saved.
+- **Every merge, split and doubtful pair** is written to `merge_audit`.
+
+**Priority** (agreed at kickoff): `risk score × open gaps + full weeks since last contact`. Weeks are capped at 12, and
+never contacted counts as 12. Ties go to higher risk, then member ID.
+
+## Deployment
+
+| Part | Where |
+|---|---|
+| App | [Render](https://render.com) web service `innovaccer-assignment`, Docker, free plan, Singapore |
+| Database | Render PostgreSQL 18, `innovaccer-assignment-db`, free plan, Singapore. It accepts connections only from inside Render |
+| Setup | [`render.yaml`](render.yaml) describes both, so the whole setup can be created again from this repo |
+| Release | A push to `main` builds the `Dockerfile` and deploys it |
+| Health check | A new version goes live only after `/health/readiness` answers |
+| Schema | Flyway creates and updates the tables when the app starts |
+| Logs | JSON lines in the Render dashboard, with a request ID and no member data |
+
+The free app sleeps after 15 minutes without requests; the next request can take over a minute. The free database expires
+on 29 January 2027.
+
+**Environment variables.** No value is stored in this repo. On Render they are under the web service's Environment tab;
+locally they come from `.env`.
+
+| Variable | Purpose | On Render | Local default |
+|---|---|---|---|
+| `DB_HOST` | Database host | From the database | `localhost` |
+| `DB_PORT` | Database port | From the database | `5432` |
+| `DB_NAME` | Database name | From the database | `postgres` |
+| `DB_USERNAME`, `DB_PASSWORD` | Database login | From the database | None, set in `.env` |
+| `TENANT_ID` | The health plan this key opens | `magnolia-bay` | `magnolia-bay` |
+| `API_KEY` | Key for that plan, 16+ characters | Generated by Render | None, set in `.env` |
+| `TEST_API_KEY` | Key for `test-plan`, a separate plan for live tests with made-up data | Generated by Render | Random, so nobody can open it |
+| `PORT` | HTTP port | Set by Render | `8080` |
 
 ## Run it
 
@@ -81,24 +198,6 @@ value. `503` with `Retry-After` means busy: send the same request again, it is s
 
 **Why POST for lookup and search?** Member IDs, names and phones stay out of URLs, and so out of access logs.
 
-## How it works
-
-```text
-file → API key gives tenant → check rows → lock these members → save original rows
-     → find the real person → rebuild golden record → commit (all of the page or nothing)
-```
-
-- **Replay safe.** Each row is saved under a hash of its content. A known hash is skipped. If an old value returns in a
-  later snapshot (X, then Y, then X), its date moves forward, so the newest truth wins.
-- **Order does not matter.** A golden record is always rebuilt from all saved rows, so late files and undone merges work.
-- **Parallel files are safe.** Postgres advisory locks cover single members and single persons, across all app
-  instances. Files with different people do not wait for each other.
-- **Bad rows** go to `dead_letter` with a reason; the good rows of the page are saved.
-- **Every merge, split and doubtful pair** is written to `merge_audit`.
-
-**Priority** (agreed at kickoff): `risk score × open gaps + full weeks since last contact`. Weeks are capped at 12, and
-never contacted counts as 12. Ties go to higher risk, then member ID.
-
 ## Data issues found
 
 | Issue in the supplied files | Handling |
@@ -131,14 +230,8 @@ never contacted counts as 12. Ties go to higher risk, then member ID.
 
 Business values live in `application.yml` (limits, timeouts, priority, opt-out values, measures and their windows) and
 `nicknames.yml`. Bad values stop the app at startup. A new measure needs only YAML. After changing a merge setting, saved
-members must be rebuilt (`GoldenRecordRebuilder`). Secrets come only from environment variables:
-
-| Variable | Purpose |
-|---|---|
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | Database; filled in automatically on Render |
-| `TENANT_ID`, `API_KEY` | The plan and its key; Render generates the key |
-| `TEST_API_KEY` | Optional key for `test-plan`, a separate plan for live tests with made-up data. Without it, nobody can open that plan |
-| `PORT` | HTTP port, default 8080 |
+members must be rebuilt (`GoldenRecordRebuilder`).
+Secrets come only from [environment variables](#deployment).
 
 A new source version needs one new `RecordMapper` class, chosen with `?schemaVersion=`.
 
@@ -185,6 +278,5 @@ This is not a promise for the free Render plan.
 - **Not built:** pulling pages from the live vendor API, a queue, saving call outcomes, a screen to review doubtful pairs,
   SSO and per-user access, row-level security in Postgres, marking members missing from a newer export.
 - One request may hold 250 rows and 1 MB. Three uploads run at once per instance; more get `503`.
-- The Render database expires on 29 January 2027.
 - The empty Spring Boot, Docker and Render skeleton was set up before the stage started. All business code was written
   during it.
