@@ -71,6 +71,9 @@ app:
     api-keys:
       - tenant: ${TENANT_ID:magnolia-bay}
         key: ${API_KEY:}
+      # A separate plan for live tests. Without TEST_API_KEY it gets a random key that nobody knows.
+      - tenant: test-plan
+        key: ${TEST_API_KEY:${random.uuid}}
     public-paths: ["/", "/admin", "/health", "/health/liveness", "/health/readiness", "/metrics"]
   measures: # every window ends on 31 December of the measure year
     - code: GSD

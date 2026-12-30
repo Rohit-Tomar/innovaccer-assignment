@@ -137,6 +137,7 @@ members must be rebuilt (`GoldenRecordRebuilder`). Secrets come only from enviro
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | Database; filled in automatically on Render |
 | `TENANT_ID`, `API_KEY` | The plan and its key; Render generates the key |
+| `TEST_API_KEY` | Optional key for `test-plan`, a separate plan for live tests with made-up data. Without it, nobody can open that plan |
 | `PORT` | HTTP port, default 8080 |
 
 A new source version needs one new `RecordMapper` class, chosen with `?schemaVersion=`.
