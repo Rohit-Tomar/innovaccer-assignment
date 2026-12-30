@@ -43,7 +43,7 @@ class MappedPage {
 		}
 		else if (result instanceof MappingResult.Valid<?> good) {
 			valid.put(good.memberId() + ' ' + hash, new SourceRecord(batch.source(), good.memberId(), hash, row,
-					batch.schemaVersion(), batch.snapshotDate()));
+					batch.schemaVersion(), good.asOf() != null ? good.asOf() : batch.snapshotDate()));
 		}
 	}
 

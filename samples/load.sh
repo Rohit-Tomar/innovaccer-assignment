@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Loads every member page and then the claims file from a folder.
+# Loads every member page (v1, then v2) and then the claims file from a folder.
 # Usage: API_KEY=... samples/load.sh [base URL] [folder]
 set -euo pipefail
 url="${1:-http://localhost:8080}"
@@ -15,7 +15,8 @@ send() {
 	echo
 }
 
-for page in "$folder"/members_page_*.json; do
+for page in "$folder"/members_page_*.json "$folder"/members_v2_page_*.json; do
+	[ -e "$page" ] || continue # a folder may hold only one of the two formats
 	send members "$page"
 done
 send claims "$folder/recent_claims.json"

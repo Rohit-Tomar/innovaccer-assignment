@@ -18,9 +18,14 @@ public record MergeContext(List<MemberVersion> members, List<ClaimRecord> claims
 		return MemberHistory.best(members, field);
 	}
 
-	/** The row that comes first in the given order, such as MemberHistory.NEWEST_CONTACT_FIRST. */
+	/** The row that comes first in the given order, such as MemberHistory.NEWEST_SOURCE_FIRST. */
 	public MemberRecord newest(Comparator<MemberVersion> newestFirst) {
 		return members.stream().min(newestFirst).orElseThrow().member();
+	}
+
+	/** The latest logged call of the best row that has one. Null when nobody ever called. */
+	public MemberRecord lastContacted() {
+		return best(member -> member.lastContactAt() == null ? null : member);
 	}
 
 	/** Taken from the export, not from today: otherwise closed gaps would reopen every 1 January. */

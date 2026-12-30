@@ -3,6 +3,7 @@ package com.rohit.assignment.config;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -25,6 +26,7 @@ public record AppProperties(
 		@Valid @NotNull Ingest ingest,
 		@Valid @NotNull Priority priority,
 		@Valid @NotNull OptOut optOut,
+		@Valid @NotNull OptOut consent,
 		@Valid @NotNull Claims claims,
 		@Valid @NotNull Worklist worklist,
 		@Valid @NotNull Member member,
@@ -46,7 +48,9 @@ public record AppProperties(
 			@Min(0) @Max(10) int deadlockRetries,
 			@Min(1) int retryAfterSeconds,
 			@Min(1) int batchSize,
-			@NotBlank String defaultSchemaVersion) {
+			@NotBlank String defaultSchemaVersion,
+			@NotEmpty Set<String> memberSchemaVersions,
+			@Min(1) @Max(1000) int deadLetterListSize) {
 	}
 
 	public record Priority(
@@ -55,6 +59,7 @@ public record AppProperties(
 			@NotNull @PositiveOrZero BigDecimal missingRiskScore) {
 	}
 
+	/** The words that mean yes and no. v1 (optOut) and v2 (consent) use different ones. */
 	public record OptOut(@NotEmpty Set<String> optedOutValues, @NotEmpty Set<String> optedInValues) {
 	}
 
@@ -64,8 +69,13 @@ public record AppProperties(
 	public record Worklist(@Min(1) int defaultSize, @Min(1) int maxSize) {
 	}
 
-	/** What counts as a believable value in a member row. */
-	public record Member(@NotNull @PositiveOrZero BigDecimal maxRiskScore, @Min(1800) int minBirthYear, @Min(1800) int maxBirthYear) {
+	/**
+	 * What counts as a believable value in a member row.
+	 *
+	 * @param outcomeAliases new names of a call outcome, mapped to the name our API already uses
+	 */
+	public record Member(@NotNull @PositiveOrZero BigDecimal maxRiskScore, @Min(1800) int minBirthYear, @Min(1800) int maxBirthYear,
+			@NotNull Map<String, String> outcomeAliases) {
 	}
 
 	/** Phone numbers are compared by this many digits, without the country code. */

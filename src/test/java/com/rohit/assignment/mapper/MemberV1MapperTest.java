@@ -12,6 +12,7 @@ import com.rohit.assignment.enums.DataFlag;
 import com.rohit.assignment.enums.OptOutStatus;
 import com.rohit.assignment.mapper.source.MapperRegistry;
 import com.rohit.assignment.mapper.source.MappingResult;
+import com.rohit.assignment.mapper.source.MemberRecordFactory;
 import com.rohit.assignment.mapper.source.impl.ClaimV1MapperImpl;
 import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.model.MemberRecord;
@@ -27,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class MemberV1MapperTest {
 
-	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(Members.JSON, TestSettings.load());
+	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(Members.JSON, new MemberRecordFactory(TestSettings.load()), TestSettings.load());
 
 	private MemberRecord map(Object... changes) {
 		return ((MappingResult.Valid<MemberRecord>) mapper.map(json(member("T-1", changes)))).value();

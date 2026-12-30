@@ -7,10 +7,14 @@ import java.util.UUID;
 import com.rohit.assignment.concurrency.DeadlockRetry;
 import com.rohit.assignment.concurrency.UploadLimiter;
 import com.rohit.assignment.config.AppProperties;
+import com.rohit.assignment.enums.ErrorCode;
 import com.rohit.assignment.enums.IngestStatus;
+import com.rohit.assignment.enums.SourceType;
+import com.rohit.assignment.exception.errors.InvalidRequestException;
 import com.rohit.assignment.exception.errors.PageTooLargeException;
 import com.rohit.assignment.exception.errors.ServiceBusyException;
 import com.rohit.assignment.mapper.source.MapperRegistry;
+import com.rohit.assignment.mapper.source.RecordMapper;
 import com.rohit.assignment.model.IngestBatch;
 import com.rohit.assignment.model.IngestRun;
 import com.rohit.assignment.repository.IngestRunRepository;
@@ -50,7 +54,19 @@ public class IngestionServiceImpl implements IngestionService {
 		if (batch.rows().size() > properties.ingest().maxRows()) {
 			throw new PageTooLargeException();
 		}
-		mappers.get(batch.source(), batch.schemaVersion()); // throws when the version is unknown
+		RecordMapper<?> mapper = mappers.get(batch.source(), batch.schemaVersion()); // throws when the version is unknown
+		if (isSwitchedOff(batch)) {
+			throw new InvalidRequestException(ErrorCode.SCHEMA_VERSION_OFF, "schemaVersion");
+		}
+		if (mapper.needsSnapshotDate() && batch.snapshotDate() == null) {
+			throw new InvalidRequestException(ErrorCode.INVALID_FIELD, "snapshotDate");
+		}
+	}
+
+	/** Only new pages are refused. Saved rows of that version still count, so nobody drops off the call list. */
+	private boolean isSwitchedOff(IngestBatch batch) {
+		return batch.source() == SourceType.MEMBERS
+				&& !properties.ingest().memberSchemaVersions().contains(batch.schemaVersion());
 	}
 
 	private IngestRun processPage(String tenantId, IngestBatch batch) {

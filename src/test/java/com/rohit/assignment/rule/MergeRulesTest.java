@@ -17,6 +17,7 @@ import com.rohit.assignment.config.AppProperties;
 import com.rohit.assignment.enums.DataFlag;
 import com.rohit.assignment.enums.DoNotContactReason;
 import com.rohit.assignment.mapper.source.MappingResult;
+import com.rohit.assignment.mapper.source.MemberRecordFactory;
 import com.rohit.assignment.mapper.source.impl.ClaimV1MapperImpl;
 import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.matching.PersonGroup;
@@ -40,7 +41,7 @@ class MergeRulesTest {
 	private static final String DEC_21 = "2026-12-21";
 
 	private final AppProperties settings = TestSettings.load();
-	private final MemberV1MapperImpl memberMapper = new MemberV1MapperImpl(Members.JSON, settings);
+	private final MemberV1MapperImpl memberMapper = new MemberV1MapperImpl(Members.JSON, new MemberRecordFactory(settings), settings);
 	private final GoldenRecordFactory factory = new GoldenRecordFactory(
 			List.of(new ProfileRuleImpl(), new ConsentRuleImpl(), new DeceasedRuleImpl(), new GapRuleImpl(settings)));
 

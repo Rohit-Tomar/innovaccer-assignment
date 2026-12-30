@@ -2,10 +2,10 @@ package com.rohit.assignment.repository.impl;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,8 +38,9 @@ public class SourceRecordRepositoryImpl implements SourceRecordRepository {
 	 */
 	private static final String SAVE = """
 			INSERT INTO source_record AS saved (tenant_id, source, member_id, content_hash, raw, schema_version, snapshot_date)
-			SELECT :tenantId, :source, row.member_id, row.content_hash, row.raw::json, :schemaVersion, :snapshotDate
-			FROM unnest(:memberIds::text[], :hashes::text[], :rawRows::text[]) AS row (member_id, content_hash, raw)
+			SELECT :tenantId, :source, row.member_id, row.content_hash, row.raw::json, :schemaVersion, row.snapshot_date::date
+			FROM unnest(:memberIds::text[], :hashes::text[], :rawRows::text[], :snapshotDates::text[])
+				AS row (member_id, content_hash, raw, snapshot_date)
 			ON CONFLICT (tenant_id, source, member_id, content_hash) DO UPDATE
 			SET snapshot_date = excluded.snapshot_date
 			WHERE excluded.snapshot_date > saved.snapshot_date
@@ -76,15 +77,15 @@ public class SourceRecordRepositoryImpl implements SourceRecordRepository {
 
 	/** One array per column sends the whole page in a single statement. */
 	private SqlParameterSource saveParameters(String tenantId, List<SourceRecord> rows) {
-		SourceRecord first = rows.get(0); // source, version and snapshot are the same for the whole page
+		SourceRecord first = rows.get(0); // source and version are the same for the whole page
 		return new MapSqlParameterSource()
 				.addValue("tenantId", tenantId)
 				.addValue("source", first.source().name())
 				.addValue("schemaVersion", first.schemaVersion())
-				.addValue("snapshotDate", first.snapshotDate(), Types.DATE)
 				.addValue("memberIds", column(rows, SourceRecord::memberId))
 				.addValue("hashes", column(rows, SourceRecord::contentHash))
-				.addValue("rawRows", column(rows, row -> json.writeValueAsString(row.raw())));
+				.addValue("rawRows", column(rows, row -> json.writeValueAsString(row.raw())))
+				.addValue("snapshotDates", column(rows, row -> Objects.toString(row.snapshotDate(), null))); // v2 has one per row
 	}
 
 	private static SqlArrayValue column(List<SourceRecord> rows, Function<SourceRecord, String> field) {

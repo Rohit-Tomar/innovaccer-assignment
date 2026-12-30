@@ -12,6 +12,7 @@ public enum ErrorCode {
 	INVALID_FIELD(HttpStatus.BAD_REQUEST, "The request is not valid"),
 	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "The request is not valid"),
 	UNKNOWN_SCHEMA_VERSION(HttpStatus.BAD_REQUEST, "The request is not valid"),
+	SCHEMA_VERSION_OFF(HttpStatus.BAD_REQUEST, "This export version is switched off"),
 	UNKNOWN_MEASURE(HttpStatus.BAD_REQUEST, "The request is not valid"),
 	PAGE_SIZE_TOO_LARGE(HttpStatus.BAD_REQUEST, "The request is not valid"),
 	UNREADABLE_BODY(HttpStatus.BAD_REQUEST, "The body is not valid JSON for this endpoint"),

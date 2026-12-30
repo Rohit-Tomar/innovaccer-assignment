@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 import com.rohit.assignment.enums.DataFlag;
 import com.rohit.assignment.enums.OptOutStatus;
 
-/** One cleaned member row. A null field means the source left it blank. */
+/** One cleaned member row. A null field means the source left it blank. Only v2 sends closedGaps and sourceUpdatedAt. */
 @lombok.Builder(builderClassName = "Builder")
 public record MemberRecord(
 		String memberId,
@@ -24,11 +24,13 @@ public record MemberRecord(
 		String careManager,
 		BigDecimal riskScore,
 		List<String> openGaps,
+		List<String> closedGaps,
 		Instant lastContactAt,
 		String lastContactOutcome,
 		OptOutStatus optOut,
 		boolean deceased,
 		LocalDate deceasedDate,
+		Instant sourceUpdatedAt,
 		Set<DataFlag> flags) {
 
 	/** How many optional fields are filled, used only to break ties. */

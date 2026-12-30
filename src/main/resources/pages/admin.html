@@ -45,6 +45,23 @@
 		return [heading, table];
 	}
 
+	// Leaves out the member ID that the API returns: this page shows no member data.
+	function setAside(rows) {
+		const [heading, list] = table('Rows set aside', {});
+		for (const { source, field, reason, receivedAt } of rows) {
+			const row = list.insertRow();
+			const problem = words(reason) + (field ? ': ' + field : '');
+			for (const text of [words(source), problem, new Date(receivedAt).toLocaleString()]) row.insertCell().textContent = text;
+		}
+		return [heading, list];
+	}
+
+	async function load(path) {
+		// The key stays in its field. It is sent as a header and never stored or put in the URL.
+		const response = await fetch(path, { headers: { 'X-API-Key': document.getElementById('key').value } });
+		return { ok: response.ok, body: await response.json() };
+	}
+
 	document.getElementById('form').addEventListener('submit', async event => {
 		event.preventDefault();
 		const message = document.getElementById('message');
@@ -52,14 +69,14 @@
 		result.replaceChildren();
 		message.textContent = 'Loading…';
 		try {
-			// The key stays in this field. It is sent as a header and never stored or put in the URL.
-			const response = await fetch('/v1/status', { headers: { 'X-API-Key': document.getElementById('key').value } });
-			const body = await response.json();
-			if (!response.ok) { message.textContent = body.message; return; }
+			const { ok, body } = await load('/v1/status');
+			if (!ok) { message.textContent = body.message; return; }
 			const { tenant, counts, dataFlags, lastIngest } = body.detail;
 			message.textContent = 'Plan: ' + tenant;
 			result.append(...table('Last ingest', lastIngest ?? { status: 'Nothing ingested yet' }), ...table('Counts', counts));
 			if (Object.keys(dataFlags).length) result.append(...table('Records with data issues', dataFlags));
+			const deadLetters = await load('/v1/dead-letters');
+			if (deadLetters.ok && deadLetters.body.detail.length) result.append(...setAside(deadLetters.body.detail));
 		} catch {
 			message.textContent = 'The service did not answer. Try again in a minute.';
 		}

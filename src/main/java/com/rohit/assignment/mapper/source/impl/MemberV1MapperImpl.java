@@ -1,25 +1,21 @@
 package com.rohit.assignment.mapper.source.impl;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.rohit.assignment.config.AppProperties;
-import com.rohit.assignment.enums.DataFlag;
-import com.rohit.assignment.enums.OptOutStatus;
 import com.rohit.assignment.enums.RejectReason;
 import com.rohit.assignment.enums.SourceType;
 import com.rohit.assignment.mapper.source.MappingResult;
 import com.rohit.assignment.mapper.source.MappingResult.Rejected;
 import com.rohit.assignment.mapper.source.MappingResult.Valid;
+import com.rohit.assignment.mapper.source.MemberFields;
+import com.rohit.assignment.mapper.source.MemberRecordFactory;
 import com.rohit.assignment.mapper.source.MemberV1Row;
+import com.rohit.assignment.mapper.source.OptOutReader;
 import com.rohit.assignment.mapper.source.RecordMapper;
 import com.rohit.assignment.model.MemberRecord;
 import com.rohit.assignment.util.RowReader;
-import com.rohit.assignment.util.TextUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,10 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class MemberV1MapperImpl implements RecordMapper<MemberRecord> {
 
-	private static final String YEAR_FORMAT = "\\d{4}";
-	private static final String RISK_SCORE_FORMAT = "\\d{1,4}(\\.\\d{1,10})?";
-
 	private final JsonMapper json;
+	private final MemberRecordFactory factory;
 	private final AppProperties properties;
 
 	@Override
@@ -53,6 +47,11 @@ public class MemberV1MapperImpl implements RecordMapper<MemberRecord> {
 	}
 
 	@Override
+	public boolean needsSnapshotDate() {
+		return true;
+	}
+
+	@Override
 	public MappingResult<MemberRecord> map(JsonNode raw) {
 		if (!raw.isObject()) {
 			return new Rejected<>(RejectReason.NOT_AN_OBJECT, null);
@@ -62,7 +61,7 @@ public class MemberV1MapperImpl implements RecordMapper<MemberRecord> {
 		if (problem.isPresent()) {
 			return problem.get();
 		}
-		MemberRecord member = toMember(row);
+		MemberRecord member = factory.create(toFields(row));
 		return new Valid<>(member.memberId(), member);
 	}
 
@@ -90,82 +89,23 @@ public class MemberV1MapperImpl implements RecordMapper<MemberRecord> {
 	}
 
 	/** Only for a valid row, so the member ID and the gap list are there. */
-	private MemberRecord toMember(MemberV1Row row) {
-		return MemberRecord.builder()
+	private MemberFields toFields(MemberV1Row row) {
+		return MemberFields.builder()
 				.memberId(RowReader.text(row.memberId()).orElseThrow())
-				.firstName(RowReader.text(row.firstName()).orElse(null))
-				.lastName(RowReader.text(row.lastName()).orElse(null))
-				.sex(RowReader.text(row.sex()).map(TextUtils::upper).orElse(null))
-				.birthYear(birthYear(row).orElse(null))
-				.preferredLanguage(RowReader.text(row.preferredLanguage()).map(TextUtils::lower).orElse(null))
-				.phone(RowReader.text(row.phone()).orElse(null))
-				.careManager(RowReader.text(row.careManager()).orElse(null))
-				.riskScore(riskScore(row).orElse(null))
-				.openGaps(openGaps(row))
-				.lastContactAt(RowReader.instant(row.lastContactAt()).orElse(null))
-				.lastContactOutcome(RowReader.text(row.lastContactOutcome()).orElse(null))
-				.optOut(optOut(row))
-				.deceased(isDeceased(row))
-				.deceasedDate(RowReader.date(row.deceasedDate()).orElse(null))
-				.flags(flags(row))
+				.firstName(row.firstName())
+				.lastName(row.lastName())
+				.sex(row.sex())
+				.birthYear(row.birthYear())
+				.preferredLanguage(row.preferredLanguage())
+				.phone(row.phone())
+				.careManager(row.careManager())
+				.riskScore(row.riskScore())
+				.openGaps(row.openGaps().valueStream().map(JsonNode::asString).toList())
+				.closedGaps(List.of()) // v1 lists open gaps only
+				.lastContactAt(row.lastContactAt())
+				.lastContactOutcome(row.lastContactOutcome())
+				.optOut(OptOutReader.read(row.outreachOptOut(), properties.optOut()))
+				.deceasedDate(row.deceasedDate())
 				.build();
-	}
-
-	private static List<String> openGaps(MemberV1Row row) {
-		return row.openGaps().valueStream()
-				.map(item -> TextUtils.upper(TextUtils.removeControlCharacters(item.asString())))
-				.distinct().sorted().toList();
-	}
-
-	private Optional<Integer> birthYear(MemberV1Row row) {
-		return RowReader.text(row.birthYear())
-				.filter(text -> text.matches(YEAR_FORMAT))
-				.map(Integer::valueOf)
-				.filter(year -> year >= properties.member().minBirthYear() && year <= properties.member().maxBirthYear());
-	}
-
-	private Optional<BigDecimal> riskScore(MemberV1Row row) {
-		return RowReader.text(row.riskScore())
-				.filter(text -> text.matches(RISK_SCORE_FORMAT))
-				.map(BigDecimal::new)
-				.filter(score -> score.compareTo(properties.member().maxRiskScore()) <= 0);
-	}
-
-	private OptOutStatus optOut(MemberV1Row row) {
-		if (!RowReader.isPresent(row.outreachOptOut())) {
-			return OptOutStatus.BLANK;
-		}
-		return RowReader.text(row.outreachOptOut()).map(this::readOptOut).orElse(OptOutStatus.UNRECOGNISED);
-	}
-
-	private OptOutStatus readOptOut(String answer) {
-		if (isOneOf(properties.optOut().optedOutValues(), answer)) {
-			return OptOutStatus.OPTED_OUT;
-		}
-		return isOneOf(properties.optOut().optedInValues(), answer) ? OptOutStatus.OPTED_IN : OptOutStatus.UNRECOGNISED;
-	}
-
-	private static boolean isOneOf(Set<String> values, String answer) {
-		return values.stream().map(TextUtils::upper).anyMatch(TextUtils.upper(answer)::equals);
-	}
-
-	// An unreadable date of death still means someone reported a death, so the member is not called.
-	private static boolean isDeceased(MemberV1Row row) {
-		return RowReader.isPresent(row.deceasedDate());
-	}
-
-	private Set<DataFlag> flags(MemberV1Row row) {
-		return Stream.of(
-				flagIfUnreadable(row.birthYear(), birthYear(row), DataFlag.INVALID_BIRTH_YEAR),
-				flagIfUnreadable(row.riskScore(), riskScore(row), DataFlag.INVALID_RISK_SCORE),
-				flagIfUnreadable(row.lastContactAt(), RowReader.instant(row.lastContactAt()), DataFlag.INVALID_CONTACT_TIME),
-				flagIfUnreadable(row.deceasedDate(), RowReader.date(row.deceasedDate()), DataFlag.INVALID_DECEASED_DATE))
-				.flatMap(Optional::stream)
-				.collect(Collectors.toUnmodifiableSet());
-	}
-
-	/** The source sent something, but we could not read a value from it. */
-	private static Optional<DataFlag> flagIfUnreadable(JsonNode field, Optional<?> value, DataFlag flag) {
-		return RowReader.isPresent(field) && value.isEmpty() ? Optional.of(flag) : Optional.empty();
 	}
 }

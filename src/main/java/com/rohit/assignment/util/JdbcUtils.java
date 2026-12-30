@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import lombok.experimental.UtilityClass;
@@ -17,9 +18,9 @@ import org.springframework.jdbc.support.SqlArrayValue;
 @UtilityClass
 public class JdbcUtils {
 
-	/** A query parameter of type text[]. Keeps the given order. */
+	/** A query parameter of type text[]. Keeps the given order; null stays null. */
 	public static SqlArrayValue textArray(Collection<?> values) {
-		return new SqlArrayValue("text", values.stream().map(Object::toString).toArray());
+		return new SqlArrayValue("text", values.stream().map(value -> Objects.toString(value, null)).toArray());
 	}
 
 	public static List<String> readTextArray(ResultSet row, String column) throws SQLException {

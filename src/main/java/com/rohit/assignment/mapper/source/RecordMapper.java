@@ -11,5 +11,10 @@ public interface RecordMapper<T> {
 
 	String version();
 
+	/** True when the rows carry no date of their own, so the page must say when it was exported. */
+	default boolean needsSnapshotDate() {
+		return false;
+	}
+
 	MappingResult<T> map(JsonNode row);
 }

@@ -1,8 +1,12 @@
 package com.rohit.assignment.rule.impl;
 
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.rohit.assignment.config.AppProperties;
@@ -21,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
-/** Works out which gaps are still open: the newest export, minus gaps closed by a claim. */
+/** Works out which gaps are still open: the newest export, minus gaps closed by a claim or by the vendor. */
 @Component
 @RequiredArgsConstructor
 public class GapRuleImpl implements MergeRule {
@@ -30,11 +34,20 @@ public class GapRuleImpl implements MergeRule {
 
 	@Override
 	public void apply(MergeContext context, GoldenRecord.Builder golden) {
-		for (String code : reportedGaps(context)) {
+		List<MemberVersion> rows = currentRows(context);
+		Set<String> closedByVendor = closedByVendor(rows, context.measureYear());
+		for (String code : reportedGaps(rows, closedByVendor)) {
 			properties.measure(code).ifPresentOrElse(
-					measure -> applyKnownGap(measure, context, golden),
+					measure -> applyKnownGap(measure, closedByVendor.contains(code) || isClosedByClaim(measure, context),
+							context, golden),
 					() -> applyUnknownGap(code, golden));
 		}
+	}
+
+	private static Set<String> reportedGaps(List<MemberVersion> rows, Set<String> closedByVendor) {
+		Set<String> codes = new TreeSet<>(closedByVendor);
+		rows.forEach(row -> codes.addAll(row.member().openGaps()));
+		return codes;
 	}
 
 	/** Kept and flagged, but not scored until it is configured. */
@@ -42,8 +55,8 @@ public class GapRuleImpl implements MergeRule {
 		golden.unknownGap(code).dataFlag(DataFlag.UNKNOWN_GAP_CODE);
 	}
 
-	private void applyKnownGap(MeasureDefinition measure, MergeContext context, GoldenRecord.Builder golden) {
-		if (isClosed(measure, context)) {
+	private static void applyKnownGap(MeasureDefinition measure, boolean closed, MergeContext context, GoldenRecord.Builder golden) {
+		if (closed) {
 			golden.closedGap(measure.code());
 		}
 		else {
@@ -58,7 +71,8 @@ public class GapRuleImpl implements MergeRule {
 		return measure.expectedSex() != null && sex != null && !measure.expectedSex().equals(sex);
 	}
 
-	private boolean isClosed(MeasureDefinition measure, MergeContext context) {
+	/** A claim proves the test was done, so it wins even over a newer row that still says "open". */
+	private boolean isClosedByClaim(MeasureDefinition measure, MergeContext context) {
 		return context.claims().stream().anyMatch(claim -> closes(claim, measure, context.measureYear()));
 	}
 
@@ -76,20 +90,46 @@ public class GapRuleImpl implements MergeRule {
 	}
 
 	/**
-	 * A merged person has several member IDs. Take the newest row of each ID, keep only the IDs in the newest
-	 * export, and join their gaps. Picking a single row would let one ID hide a gap that only the other reports.
+	 * A merged person has several member IDs. Take the newest row of each ID and join their gaps. Picking a single row
+	 * would let one ID hide a gap that only the other reports.
 	 */
-	private static Set<String> reportedGaps(MergeContext context) {
-		return context.members().stream()
+	private static List<MemberVersion> currentRows(MergeContext context) {
+		List<MemberVersion> newestOfEachId = context.members().stream()
 				.collect(Collectors.groupingBy(version -> version.member().memberId()))
 				.values().stream()
-				.map(GapRuleImpl::newest)
-				.filter(version -> version.snapshotDate().equals(context.snapshotDate()))
-				.flatMap(version -> version.member().openGaps().stream())
-				.collect(Collectors.toCollection(TreeSet::new));
+				.map(versions -> versions.stream().min(MemberHistory.NEWEST_SOURCE_FIRST).orElseThrow())
+				.toList();
+		return newestOfEachId.stream().filter(version -> isStillExported(version, context)).toList();
 	}
 
-	private static MemberVersion newest(List<MemberVersion> versions) {
-		return versions.stream().min(MemberHistory.NEWEST_SNAPSHOT_FIRST).orElseThrow();
+	/**
+	 * An ID missing from the newest v1 export no longer counts. v2 only says when a row last changed, so an older v2 row
+	 * is still current, and a v1 row stays current until its member arrives in v2.
+	 */
+	private static boolean isStillExported(MemberVersion version, MergeContext context) {
+		return version.hasOwnTimestamp() || context.members().stream()
+				.filter(other -> !other.hasOwnTimestamp())
+				.noneMatch(other -> other.snapshotDate().isAfter(version.snapshotDate()));
+	}
+
+	/**
+	 * Gaps the vendor itself reports as done. The IDs of a merged person can disagree; then the newer row wins, and
+	 * "open" wins a tie. Counts only for this measure year: next year the check is due again.
+	 */
+	private static Set<String> closedByVendor(List<MemberVersion> rows, int measureYear) {
+		Map<String, Instant> lastOpen = newestTimeByGap(rows, MemberRecord::openGaps);
+		List<MemberVersion> thisYear = rows.stream().filter(row -> row.snapshotDate().getYear() == measureYear).toList();
+		return newestTimeByGap(thisYear, MemberRecord::closedGaps).entrySet().stream()
+				.filter(closed -> closed.getValue().isAfter(lastOpen.getOrDefault(closed.getKey(), Instant.MIN)))
+				.map(Map.Entry::getKey)
+				.collect(Collectors.toSet());
+	}
+
+	private static Map<String, Instant> newestTimeByGap(List<MemberVersion> rows, Function<MemberRecord, List<String>> gaps) {
+		Map<String, Instant> newest = new HashMap<>();
+		for (MemberVersion row : rows) {
+			gaps.apply(row.member()).forEach(code -> newest.merge(code, row.sourceTime(), (a, b) -> a.isAfter(b) ? a : b));
+		}
+		return newest;
 	}
 }

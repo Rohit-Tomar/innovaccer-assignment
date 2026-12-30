@@ -2,6 +2,7 @@ package com.rohit.assignment;
 
 import static com.rohit.assignment.support.Members.JSON;
 import static com.rohit.assignment.support.Members.member;
+import static com.rohit.assignment.support.Members.memberV2;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
@@ -129,6 +130,28 @@ class HttpApiTest extends IntegrationTest {
 		assertError(send("GET", "/v1/members/lookup", KEY, BodyPublishers.noBody()), 405, "INVALID_REQUEST");
 		assertError(send("GET", "/v1/nothing", KEY, BodyPublishers.noBody()), 404, "INVALID_REQUEST");
 		assertThat(count("ingest_run")).as("nothing was processed").isZero();
+	}
+
+	@Test
+	void v2PageIsRecognisedByItsOwnVersionNumber() throws Exception {
+		Map<String, Object> page = Map.of("version", 2, "page", 1, "total_pages", 1, "data",
+				List.of(memberV2("A", "2026-12-26T09:00:00Z"), memberV2(SECRET_ID, "2026-12-26T09:00:00Z", "gaps", SECRET_NAME)));
+
+		JsonNode detail = JSON.readTree(post("/v1/ingestions/members", page).body()).get("detail");
+
+		assertThat(detail.get("inserted").asInt()).isEqualTo(1);
+		assertThat(detail.get("rejected").asInt()).isEqualTo(1);
+		assertThat(post("/v1/members/lookup", Map.of("memberId", "A")).body()).contains("\"lastContactOutcome\":\"voicemail\"");
+		assertThat(post("/v1/ingestions/members?schemaVersion=v2", page).statusCode()).isEqualTo(200);
+		assertError(post("/v1/ingestions/members?schemaVersion=v1", page), 400, "INVALID_FIELD");
+
+		JsonNode setAside = JSON.readTree(send("GET", "/v1/dead-letters", KEY, BodyPublishers.noBody()).body()).get("detail");
+		assertThat(setAside.size()).isEqualTo(1);
+		assertThat(setAside.get(0).get("field").asString()).isEqualTo("gaps");
+		assertThat(setAside.get(0).get("memberId").asString()).isEqualTo(SECRET_ID);
+		assertThat(setAside.toString()).doesNotContain(SECRET_NAME, "Testa", "5550100");
+		assertThat(send("GET", "/v1/dead-letters", OTHER_KEY, BodyPublishers.noBody()).body()).contains("\"detail\":[]");
+		assertError(send("GET", "/v1/dead-letters", null, BodyPublishers.noBody()), 401, "UNAUTHORIZED");
 	}
 
 	@Test

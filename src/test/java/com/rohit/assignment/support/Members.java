@@ -37,6 +37,29 @@ public final class Members {
 		return with(row, changes);
 	}
 
+	/** The same made-up member in the v2 export format; pass field, value pairs to change it. */
+	public static Map<String, Object> memberV2(String id, String updatedAt, Object... changes) {
+		Map<String, Object> row = new LinkedHashMap<>();
+		row.put("member_ref", id);
+		row.put("name", Map.of("given", "Testa", "family", "Sample" + id.replaceAll("[^A-Za-z0-9]", "")));
+		row.put("sex", "F");
+		row.put("birth_year", 1960);
+		row.put("lang", "en");
+		row.put("contact", Map.of("phone_e164", "+15555550100"));
+		row.put("assigned_cm", "Manager A.");
+		row.put("risk", Map.of("score", 2.0));
+		row.put("gaps", List.of(gap("GSD", "open")));
+		row.put("last_contact", Map.of("at", "2026-12-01T10:00:00Z", "outcome", "left_voicemail"));
+		row.put("consent", Map.of("outreach", "granted"));
+		row.put("deceased_on", null);
+		row.put("meta", Map.of("source_updated_at", updatedAt, "schema_version", 2));
+		return with(row, changes);
+	}
+
+	public static Map<String, Object> gap(String measure, String status) {
+		return Map.of("measure", measure, "status", status);
+	}
+
 	public static Map<String, Object> claim(String id, String code, String serviceDate, String note) {
 		return with(new LinkedHashMap<>(), "member_id", id, "code", code, "service_date", serviceDate, "received_date",
 				"2026-12-25", "note", note);

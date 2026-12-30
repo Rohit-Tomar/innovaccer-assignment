@@ -75,6 +75,11 @@ public abstract class IntegrationTest {
 	}
 
 	@SafeVarargs
+	protected final IngestRun ingestV2(Map<String, Object>... rows) {
+		return ingestion.ingest(TENANT, new IngestBatch(SourceType.MEMBERS, "v2", null, Stream.of(rows).map(Members::json).toList()));
+	}
+
+	@SafeVarargs
 	protected final IngestRun ingestClaims(Map<String, Object>... rows) {
 		return ingestion.ingest(TENANT, new IngestBatch(SourceType.CLAIMS, "v1", null, Stream.of(rows).map(Members::json).toList()));
 	}

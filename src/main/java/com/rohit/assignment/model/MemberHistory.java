@@ -25,13 +25,25 @@ public record MemberHistory(String memberId, List<MemberVersion> versions) {
 			.thenComparing(MemberVersion::contentHash);
 
 	/** Used for facts that are "as of" the export, such as open gaps. */
-	public static final Comparator<MemberVersion> NEWEST_SNAPSHOT_FIRST = Comparator
-			.comparing(MemberVersion::snapshotDate).reversed()
+	public static final Comparator<MemberVersion> NEWEST_SOURCE_FIRST = Comparator
+			.comparing(MemberVersion::sourceTime).reversed()
 			.thenComparing(NEWEST_CONTACT_FIRST);
+
+	/**
+	 * Which row wins for contact details. The newer source time wins between v1 and v2. All v1 rows count as one source
+	 * with the date of the newest v1 export, so among themselves the newest contact still wins.
+	 */
+	public static Comparator<MemberVersion> newestFirst(List<MemberVersion> versions) {
+		Instant newestV1Export = versions.stream().filter(version -> !version.hasOwnTimestamp())
+				.map(MemberVersion::sourceTime).max(Comparator.naturalOrder()).orElse(Instant.EPOCH);
+		return Comparator
+				.comparing((MemberVersion v) -> v.hasOwnTimestamp() ? v.sourceTime() : newestV1Export).reversed()
+				.thenComparing(NEWEST_CONTACT_FIRST);
+	}
 
 	/** Walks from the best row down and takes the first filled value, so a blank never overwrites data. */
 	public static <T> T best(List<MemberVersion> versions, Function<MemberRecord, T> field) {
-		return versions.stream().sorted(NEWEST_CONTACT_FIRST)
+		return versions.stream().sorted(newestFirst(versions))
 				.map(version -> field.apply(version.member()))
 				.filter(Objects::nonNull)
 				.findFirst().orElse(null);
