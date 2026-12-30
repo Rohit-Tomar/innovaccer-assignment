@@ -30,7 +30,9 @@ management:
       discovery:
         enabled: false
       exposure:
-        include: health
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
   endpoint:
     health:
       probes:

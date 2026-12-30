@@ -23,6 +23,8 @@ import com.rohit.assignment.model.SourceType;
 import com.rohit.assignment.repository.IngestRunRepository;
 import com.rohit.assignment.support.TestSettings;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.PessimisticLockingFailureException;
 
@@ -33,7 +35,7 @@ class IngestionCoordinatorTest {
 	private final PageProcessor processor = mock(PageProcessor.class);
 	private final IngestRunRepository runs = mock(IngestRunRepository.class);
 	private final IngestionCoordinator coordinator = new IngestionCoordinator(processor, mock(MapperRegistry.class), runs,
-			Clock.systemUTC(), TestSettings.load());
+			Clock.systemUTC(), TestSettings.load(), new SimpleMeterRegistry());
 
 	/** Both errors use the same Spring exception type, so only the SQL state can tell them apart. */
 	private static RuntimeException databaseError(String state) {

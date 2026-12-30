@@ -12,6 +12,8 @@ import com.rohit.assignment.model.IngestBatch;
 import com.rohit.assignment.model.IngestRun;
 import com.rohit.assignment.repository.IngestRunRepository;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -32,14 +34,16 @@ public class IngestionCoordinator {
 	private final Clock clock;
 	private final AppProperties.Ingest settings;
 	private final Semaphore permits;
+	private final MeterRegistry metrics;
 
 	public IngestionCoordinator(PageProcessor processor, MapperRegistry mappers, IngestRunRepository runs, Clock clock,
-			AppProperties properties) {
+			AppProperties properties, MeterRegistry metrics) {
 		this.processor = processor;
 		this.mappers = mappers;
 		this.runs = runs;
 		this.clock = clock;
 		this.settings = properties.ingest();
+		this.metrics = metrics;
 		this.permits = new Semaphore(settings.maxParallel());
 	}
 
@@ -72,6 +76,10 @@ public class IngestionCoordinator {
 						.addKeyValue("inserted", run.inserted()).addKeyValue("refreshed", run.refreshed())
 						.addKeyValue("unchanged", run.unchanged()).addKeyValue("rejected", run.rejected())
 						.addKeyValue("durationMs", (System.nanoTime() - startedAt) / 1_000_000).log("Page ingested");
+				countRows("inserted", run.inserted());
+				countRows("refreshed", run.refreshed());
+				countRows("unchanged", run.unchanged());
+				countRows("rejected", run.rejected());
 				return run;
 			}
 			catch (RuntimeException error) {
@@ -92,10 +100,16 @@ public class IngestionCoordinator {
 		}
 	}
 
+	// No tenant label: /metrics needs no key, so it must not show which plans we serve.
+	private void countRows(String result, int rows) {
+		metrics.counter("ingest.rows", "result", result).increment(rows);
+	}
+
 	/** Runs after the rollback, so it reuses the freed connection instead of needing a second one. */
 	private void recordFailure(String tenantId, IngestRun run) {
 		log.atError().addKeyValue("tenant", tenantId).addKeyValue("runId", run.runId())
 				.addKeyValue("source", run.source()).addKeyValue("errorType", run.errorType()).log("Page failed");
+		metrics.counter("ingest.failed.pages").increment();
 		try {
 			runs.save(tenantId, run);
 		}

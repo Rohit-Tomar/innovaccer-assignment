@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingest status</title>
+<style>
+	:root { color-scheme: light dark; }
+	body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; }
+	h1 { font-size: 24px; margin-bottom: 4px; }
+	h2 { font-size: 17px; margin: 28px 0 8px; }
+	form { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0; }
+	label { width: 100%; }
+	input, button { font: inherit; padding: 8px 12px; border: 1px solid GrayText; border-radius: 6px; }
+	input { flex: 1; min-width: 200px; }
+	button { cursor: pointer; }
+	table { border-collapse: collapse; width: 100%; }
+	td { padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+	td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>Ingest status</h1>
+<p>Counts only. No member data is shown here.</p>
+<form id="form">
+	<label for="key">API key</label>
+	<input id="key" type="password" autocomplete="off" required>
+	<button>Show status</button>
+</form>
+<p id="message" role="status"></p>
+<div id="result"></div>
+<script>
+	const words = name => name.replace(/_/g, ' ').replace(/([A-Z])(?=[a-z])/g, ' $1').trim().toLowerCase().replace(/^./, c => c.toUpperCase());
+
+	function table(title, values) {
+		const heading = document.createElement('h2');
+		heading.textContent = title;
+		const table = document.createElement('table');
+		for (const [name, value] of Object.entries(values)) {
+			if (value === null) continue;
+			const row = table.insertRow();
+			row.insertCell().textContent = words(name);
+			row.insertCell().textContent = name === 'finishedAt' ? new Date(value).toLocaleString() : value;
+		}
+		return [heading, table];
+	}
+
+	document.getElementById('form').addEventListener('submit', async event => {
+		event.preventDefault();
+		const message = document.getElementById('message');
+		const result = document.getElementById('result');
+		result.replaceChildren();
+		message.textContent = 'Loading…';
+		try {
+			// The key stays in this field. It is sent as a header and never stored or put in the URL.
+			const response = await fetch('/v1/status', { headers: { 'X-API-Key': document.getElementById('key').value } });
+			const body = await response.json();
+			if (!response.ok) { message.textContent = body.message; return; }
+			const { tenant, counts, dataFlags, lastIngest } = body.detail;
+			message.textContent = 'Plan: ' + tenant;
+			result.append(...table('Last ingest', lastIngest ?? { status: 'Nothing ingested yet' }), ...table('Counts', counts));
+			if (Object.keys(dataFlags).length) result.append(...table('Records with data issues', dataFlags));
+		} catch {
+			message.textContent = 'The service did not answer. Try again in a minute.';
+		}
+	});
+</script>
+</body>
+</html>
