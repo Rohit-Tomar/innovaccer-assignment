@@ -1,22 +1,33 @@
 package com.rohit.assignment.repository.impl;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.rohit.assignment.enums.SourceType;
 import com.rohit.assignment.model.SaveResult;
 import com.rohit.assignment.model.SourceRecord;
 import com.rohit.assignment.repository.SourceRecordRepository;
+import com.rohit.assignment.util.JdbcUtils;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
 
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
+@RequiredArgsConstructor
 public class SourceRecordRepositoryImpl implements SourceRecordRepository {
 
 	/*
@@ -27,8 +38,8 @@ public class SourceRecordRepositoryImpl implements SourceRecordRepository {
 	 */
 	private static final String SAVE = """
 			INSERT INTO source_record AS saved (tenant_id, source, member_id, content_hash, raw, schema_version, snapshot_date)
-			SELECT ?, ?, row.member_id, row.content_hash, row.raw::json, ?, ?
-			FROM unnest(?::text[], ?::text[], ?::text[]) AS row (member_id, content_hash, raw)
+			SELECT :tenantId, :source, row.member_id, row.content_hash, row.raw::json, :schemaVersion, :snapshotDate
+			FROM unnest(:memberIds::text[], :hashes::text[], :rawRows::text[]) AS row (member_id, content_hash, raw)
 			ON CONFLICT (tenant_id, source, member_id, content_hash) DO UPDATE
 			SET snapshot_date = excluded.snapshot_date
 			WHERE excluded.snapshot_date > saved.snapshot_date
@@ -37,40 +48,20 @@ public class SourceRecordRepositoryImpl implements SourceRecordRepository {
 
 	private static final String FIND = """
 			SELECT member_id, content_hash, raw, schema_version, snapshot_date
-			FROM source_record WHERE tenant_id = ? AND source = ? AND member_id = ANY (?)
+			FROM source_record WHERE tenant_id = :tenantId AND source = :source AND member_id = ANY (:memberIds)
 			""";
 
-	private final JdbcTemplate jdbc;
+	private final NamedParameterJdbcTemplate jdbc;
 	private final JsonMapper json;
-
-	public SourceRecordRepositoryImpl(JdbcTemplate jdbc, JsonMapper json) {
-		this.jdbc = jdbc;
-		this.json = json;
-	}
 
 	@Override
 	public SaveResult saveAll(String tenantId, List<SourceRecord> rows) {
 		if (rows.isEmpty()) {
 			return new SaveResult(0, 0, Set.of());
 		}
-		SourceRecord first = rows.get(0); // source, version and snapshot are the same for the whole page
-		Set<String> changed = new HashSet<>();
-		int[] counts = new int[2];
-		jdbc.query(connection -> {
-			var statement = connection.prepareStatement(SAVE);
-			statement.setString(1, tenantId);
-			statement.setString(2, first.source().name());
-			statement.setString(3, first.schemaVersion());
-			statement.setObject(4, first.snapshotDate(), java.sql.Types.DATE);
-			statement.setArray(5, connection.createArrayOf("text", column(rows, SourceRecord::memberId)));
-			statement.setArray(6, connection.createArrayOf("text", column(rows, SourceRecord::contentHash)));
-			statement.setArray(7, connection.createArrayOf("text", column(rows, row -> json.writeValueAsString(row.raw()))));
-			return statement;
-		}, row -> {
-			changed.add(row.getString("member_id"));
-			counts[row.getBoolean("inserted") ? 0 : 1]++;
-		});
-		return new SaveResult(counts[0], counts[1], changed);
+		List<SavedRow> saved = jdbc.query(SAVE, saveParameters(tenantId, rows),
+				(row, number) -> new SavedRow(row.getString("member_id"), row.getBoolean("inserted")));
+		return toSaveResult(saved);
 	}
 
 	@Override
@@ -78,18 +69,41 @@ public class SourceRecordRepositoryImpl implements SourceRecordRepository {
 		if (memberIds.isEmpty()) {
 			return List.of();
 		}
-		return jdbc.query(connection -> {
-			var statement = connection.prepareStatement(FIND);
-			statement.setString(1, tenantId);
-			statement.setString(2, source.name());
-			statement.setArray(3, connection.createArrayOf("text", memberIds.toArray()));
-			return statement;
-		}, (row, number) -> new SourceRecord(source, row.getString("member_id"), row.getString("content_hash"),
-				json.readTree(row.getString("raw")), row.getString("schema_version"),
-				row.getObject("snapshot_date", LocalDate.class)));
+		Map<String, Object> parameters = Map.of("tenantId", tenantId, "source", source.name(),
+				"memberIds", JdbcUtils.textArray(memberIds));
+		return jdbc.query(FIND, parameters, (row, number) -> toSourceRecord(source, row));
 	}
 
-	private static Object[] column(List<SourceRecord> rows, Function<SourceRecord, String> field) {
-		return rows.stream().map(field).toArray();
+	/** One array per column sends the whole page in a single statement. */
+	private SqlParameterSource saveParameters(String tenantId, List<SourceRecord> rows) {
+		SourceRecord first = rows.get(0); // source, version and snapshot are the same for the whole page
+		return new MapSqlParameterSource()
+				.addValue("tenantId", tenantId)
+				.addValue("source", first.source().name())
+				.addValue("schemaVersion", first.schemaVersion())
+				.addValue("snapshotDate", first.snapshotDate(), Types.DATE)
+				.addValue("memberIds", column(rows, SourceRecord::memberId))
+				.addValue("hashes", column(rows, SourceRecord::contentHash))
+				.addValue("rawRows", column(rows, row -> json.writeValueAsString(row.raw())));
+	}
+
+	private static SqlArrayValue column(List<SourceRecord> rows, Function<SourceRecord, String> field) {
+		return JdbcUtils.textArray(rows.stream().map(field).toList());
+	}
+
+	private static SaveResult toSaveResult(List<SavedRow> saved) {
+		int inserted = (int) saved.stream().filter(SavedRow::inserted).count();
+		Set<String> changed = saved.stream().map(SavedRow::memberId).collect(Collectors.toSet());
+		return new SaveResult(inserted, saved.size() - inserted, changed);
+	}
+
+	private SourceRecord toSourceRecord(SourceType source, ResultSet row) throws SQLException {
+		return new SourceRecord(source, row.getString("member_id"), row.getString("content_hash"),
+				json.readTree(row.getString("raw")), row.getString("schema_version"),
+				row.getObject("snapshot_date", LocalDate.class));
+	}
+
+	/** A row the database really wrote: inserted, or refreshed by a later snapshot. */
+	private record SavedRow(String memberId, boolean inserted) {
 	}
 }

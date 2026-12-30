@@ -1,25 +1,26 @@
 package com.rohit.assignment.service.impl;
 
 import com.rohit.assignment.dto.response.StatusResponse;
+import com.rohit.assignment.mapper.response.IngestRunResponseMapper;
 import com.rohit.assignment.repository.IngestRunRepository;
 import com.rohit.assignment.repository.StatusRepository;
 import com.rohit.assignment.service.StatusService;
 
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class StatusServiceImpl implements StatusService {
 
 	private final StatusRepository status;
 	private final IngestRunRepository runs;
+	private final IngestRunResponseMapper mapper;
 
-	public StatusServiceImpl(StatusRepository status, IngestRunRepository runs) {
-		this.status = status;
-		this.runs = runs;
-	}
-
+	@Override
 	public StatusResponse status(String tenantId) {
 		return new StatusResponse(tenantId, status.counts(tenantId), status.dataFlags(tenantId),
-				runs.findLatest(tenantId).map(StatusResponse.LastIngest::of).orElse(null));
+				runs.findLatest(tenantId).map(mapper::toLastIngest).orElse(null));
 	}
 }

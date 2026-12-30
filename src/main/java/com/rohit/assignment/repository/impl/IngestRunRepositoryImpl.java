@@ -1,25 +1,23 @@
 package com.rohit.assignment.repository.impl;
 
-import java.time.ZoneOffset;
 import java.util.Optional;
 
 import com.rohit.assignment.mapper.row.IngestRunRowMapper;
 import com.rohit.assignment.model.IngestRun;
 import com.rohit.assignment.repository.IngestRunRepository;
+import com.rohit.assignment.util.JdbcUtils;
+
+import lombok.RequiredArgsConstructor;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 public class IngestRunRepositoryImpl implements IngestRunRepository {
 
 	private final JdbcTemplate jdbc;
 	private final IngestRunRowMapper rowMapper;
-
-	public IngestRunRepositoryImpl(JdbcTemplate jdbc, IngestRunRowMapper rowMapper) {
-		this.jdbc = jdbc;
-		this.rowMapper = rowMapper;
-	}
 
 	@Override
 	public void save(String tenantId, IngestRun run) {
@@ -28,7 +26,7 @@ public class IngestRunRepositoryImpl implements IngestRunRepository {
 					rejected, error_type, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""", tenantId, run.runId(), run.source().name(), run.status().name(), run.received(), run.inserted(),
 				run.refreshed(), run.unchanged(), run.rejected(), run.errorType(),
-				run.finishedAt().atOffset(ZoneOffset.UTC));
+				JdbcUtils.toUtc(run.finishedAt()));
 	}
 
 	@Override

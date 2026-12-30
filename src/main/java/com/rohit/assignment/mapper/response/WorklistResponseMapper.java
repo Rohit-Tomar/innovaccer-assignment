@@ -1,25 +1,21 @@
 package com.rohit.assignment.mapper.response;
 
 import com.rohit.assignment.dto.response.WorklistResponse;
-import com.rohit.assignment.model.GoldenRecord;
 import com.rohit.assignment.model.WorklistEntry;
 import com.rohit.assignment.model.WorklistPage;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
 
-@Component
-public class WorklistResponseMapper {
+@Mapper(componentModel = "spring", uses = EnumNames.class, unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface WorklistResponseMapper {
 
-	public WorklistResponse toResponse(WorklistPage page) {
-		return new WorklistResponse(page.calculatedAt(), page.total(), page.page(), page.size(),
-				page.entries().stream().map(WorklistResponseMapper::toItem).toList());
-	}
+	@Mapping(target = "items", source = "entries")
+	WorklistResponse toResponse(WorklistPage page);
 
-	private static WorklistResponse.Item toItem(WorklistEntry entry) {
-		GoldenRecord member = entry.member();
-		return new WorklistResponse.Item(member.primaryMemberId(), member.memberIds(), entry.priority(), member.riskScore(),
-				entry.weeksSinceContact(), member.openGaps(), member.firstName(), member.lastName(), member.phone(),
-				member.preferredLanguage(), member.careManager(), member.lastContactAt(), member.lastContactOutcome(),
-				member.dataFlags().stream().map(Enum::name).sorted().toList());
-	}
+	// "." copies every field of the member that has the same name.
+	@Mapping(target = ".", source = "member")
+	@Mapping(target = "memberId", source = "member.primaryMemberId")
+	WorklistResponse.Item toItem(WorklistEntry entry);
 }

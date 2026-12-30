@@ -6,11 +6,15 @@ import java.util.Map;
 import com.rohit.assignment.dto.response.StatusResponse;
 import com.rohit.assignment.repository.StatusRepository;
 
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.jdbc.core.DataClassRowMapper;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 public class StatusRepositoryImpl implements StatusRepository {
 
 	private static final String COUNTS = """
@@ -24,33 +28,31 @@ public class StatusRepositoryImpl implements StatusRepository {
 				count(*) FILTER (WHERE deceased) AS deceased,
 				coalesce(sum(cardinality(open_gaps)), 0) AS open_gaps,
 				coalesce(sum(cardinality(closed_gaps)), 0) AS gaps_closed_by_claims,
-				(SELECT count(*) FROM source_record c WHERE c.tenant_id = ? AND c.source = 'CLAIMS' AND NOT EXISTS
+				(SELECT count(*) FROM source_record c WHERE c.tenant_id = :tenantId AND c.source = 'CLAIMS' AND NOT EXISTS
 					(SELECT 1 FROM member_identity i WHERE i.tenant_id = c.tenant_id AND i.member_id = c.member_id)) AS claims_waiting,
-				(SELECT count(*) FROM dead_letter WHERE tenant_id = ?) AS dead_letters,
-				(SELECT count(*) FROM ingest_run WHERE tenant_id = ? AND status = 'FAILED') AS failed_ingests
-			FROM golden_record WHERE tenant_id = ?
+				(SELECT count(*) FROM dead_letter WHERE tenant_id = :tenantId) AS dead_letters,
+				(SELECT count(*) FROM ingest_run WHERE tenant_id = :tenantId AND status = 'FAILED') AS failed_ingests
+			FROM golden_record WHERE tenant_id = :tenantId
 			""";
 
-	private final JdbcTemplate jdbc;
+	private static final String DATA_FLAGS = """
+			SELECT flag, count(*) AS members FROM golden_record, unnest(data_flags) AS flag
+			WHERE tenant_id = :tenantId GROUP BY flag ORDER BY flag
+			""";
 
-	public StatusRepositoryImpl(JdbcTemplate jdbc) {
-		this.jdbc = jdbc;
-	}
+	private final NamedParameterJdbcTemplate jdbc;
 
 	@Override
 	public StatusResponse.Counts counts(String tenantId) {
-		return jdbc.queryForObject(COUNTS, new DataClassRowMapper<>(StatusResponse.Counts.class), tenantId, tenantId,
-				tenantId, tenantId);
+		return jdbc.queryForObject(COUNTS, Map.of("tenantId", tenantId),
+				new DataClassRowMapper<>(StatusResponse.Counts.class));
 	}
 
 	@Override
 	public Map<String, Long> dataFlags(String tenantId) {
 		Map<String, Long> flags = new LinkedHashMap<>();
-		jdbc.query("SELECT flag, count(*) AS members FROM golden_record, unnest(data_flags) AS flag "
-				+ "WHERE tenant_id = ? GROUP BY flag ORDER BY flag",
-				row -> {
-					flags.put(row.getString("flag"), row.getLong("members"));
-				}, tenantId);
+		RowCallbackHandler addFlag = row -> flags.put(row.getString("flag"), row.getLong("members"));
+		jdbc.query(DATA_FLAGS, Map.of("tenantId", tenantId), addFlag);
 		return flags;
 	}
 }
