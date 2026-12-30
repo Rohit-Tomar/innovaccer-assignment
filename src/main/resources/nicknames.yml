@@ -1,5 +1,11 @@
-# Each line is one group of first names that can belong to the same person.
-# A name may appear in several groups (Alex: Alejandro or Alexander).
+# A general list of common English and Spanish nicknames (Bob is short for Robert). It is NOT data about any user or member.
+#
+# Used when two member IDs share the same last name, birth year and phone: the list tells us whether two different
+# first names, such as "Margaret" and "Peggy", can belong to one person.
+# A nickname alone never merges two people. They must also share the same logged call; otherwise they are only
+# flagged as a possible duplicate for a human to review.
+#
+# Each line is one group of names. A name may be in several groups (Alex: Alejandro or Alexander).
 app:
   nicknames:
     - [alejandro, alex, ale]

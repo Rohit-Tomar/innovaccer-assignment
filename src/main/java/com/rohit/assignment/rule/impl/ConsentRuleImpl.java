@@ -20,14 +20,14 @@ public class ConsentRuleImpl implements MergeRule {
 		Set<OptOutStatus> seen = context.members().stream().map(v -> v.member().optOut()).collect(Collectors.toSet());
 		golden.optedOut(seen.contains(OptOutStatus.OPTED_OUT));
 		if (seen.contains(OptOutStatus.OPTED_OUT)) {
-			golden.block(DoNotContactReason.OPTED_OUT);
+			golden.doNotContactReason(DoNotContactReason.OPTED_OUT);
 		}
 		if (seen.contains(OptOutStatus.UNRECOGNISED)) {
-			golden.block(DoNotContactReason.UNRECOGNISED_OPT_OUT);
+			golden.doNotContactReason(DoNotContactReason.UNRECOGNISED_OPT_OUT);
 		}
 		// If this may be the same person as someone we must not call, wait for a human review.
 		if (context.possibleDuplicateBlocked()) {
-			golden.block(DoNotContactReason.POSSIBLE_DUPLICATE_BLOCKED);
+			golden.doNotContactReason(DoNotContactReason.POSSIBLE_DUPLICATE_BLOCKED);
 		}
 	}
 }

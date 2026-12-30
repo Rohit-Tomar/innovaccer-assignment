@@ -29,6 +29,7 @@ import com.rohit.assignment.rule.impl.ConsentRuleImpl;
 import com.rohit.assignment.rule.impl.DeceasedRuleImpl;
 import com.rohit.assignment.rule.impl.GapRuleImpl;
 import com.rohit.assignment.rule.impl.ProfileRuleImpl;
+import com.rohit.assignment.support.Members;
 import com.rohit.assignment.support.TestSettings;
 import com.rohit.assignment.util.CanonicalJson;
 
@@ -39,7 +40,7 @@ class MergeRulesTest {
 	private static final String DEC_21 = "2026-12-21";
 
 	private final AppProperties settings = TestSettings.load();
-	private final MemberV1MapperImpl memberMapper = new MemberV1MapperImpl(settings);
+	private final MemberV1MapperImpl memberMapper = new MemberV1MapperImpl(Members.JSON, settings);
 	private final GoldenRecordFactory factory = new GoldenRecordFactory(
 			List.of(new ProfileRuleImpl(), new ConsentRuleImpl(), new DeceasedRuleImpl(), new GapRuleImpl(settings)));
 
@@ -64,7 +65,7 @@ class MergeRulesTest {
 	}
 
 	private List<ClaimRecord> claims(String code, String date, String note) {
-		return List.of(((MappingResult.Valid<ClaimRecord>) new ClaimV1MapperImpl().map(json(claim("A", code, date, note)))).value());
+		return List.of(((MappingResult.Valid<ClaimRecord>) new ClaimV1MapperImpl(Members.JSON).map(json(claim("A", code, date, note)))).value());
 	}
 
 	@Test

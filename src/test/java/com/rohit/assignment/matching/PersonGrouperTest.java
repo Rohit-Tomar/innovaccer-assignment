@@ -14,6 +14,7 @@ import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.model.MemberHistory;
 import com.rohit.assignment.model.MemberRecord;
 import com.rohit.assignment.model.MemberVersion;
+import com.rohit.assignment.support.Members;
 import com.rohit.assignment.support.TestSettings;
 
 import org.junit.jupiter.api.Test;
@@ -22,13 +23,13 @@ class PersonGrouperTest {
 
 	private static final String CALL = "2026-11-13T23:23:00Z";
 
-	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(TestSettings.load());
-	private final PersonKeyFactory keys = new PersonKeyFactory();
+	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(Members.JSON, TestSettings.load());
+	private final PersonKeyFactory keys = new PersonKeyFactory(TestSettings.load());
 	private final PersonGrouper grouper = new PersonGrouper(new PersonMatcher(new NicknameDictionary(TestSettings.load())));
 
 	private MemberHistory person(String id, String firstName, String lastContact, Object... changes) {
 		var row = member(id, "first_name", firstName, "last_name", "Shared", "last_contact_at", lastContact);
-		var mapped = (MappingResult.Valid<MemberRecord>) mapper.map(json(com.rohit.assignment.support.Members.with(row, changes)));
+		var mapped = (MappingResult.Valid<MemberRecord>) mapper.map(json(Members.with(row, changes)));
 		return new MemberHistory(id, List.of(new MemberVersion(mapped.value(), LocalDate.of(2026, 12, 21), id)));
 	}
 

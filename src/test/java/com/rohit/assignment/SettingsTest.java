@@ -12,6 +12,7 @@ import com.rohit.assignment.enums.OptOutStatus;
 import com.rohit.assignment.mapper.source.MappingResult;
 import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.model.MemberRecord;
+import com.rohit.assignment.support.Members;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,7 +42,7 @@ class SettingsTest {
 				"app.measures[0].window-start.month-day=01-01", "app.opt-out.opted-out-values=Y,STOP").run(context -> {
 					AppProperties settings = context.getBean(AppProperties.class);
 					assertThat(settings.measure("CBP")).isPresent();
-					var row = (MappingResult.Valid<MemberRecord>) new MemberV1MapperImpl(settings)
+					var row = (MappingResult.Valid<MemberRecord>) new MemberV1MapperImpl(Members.JSON, settings)
 							.map(json(member("A", "outreach_opt_out", "stop", "open_gaps", List.of("CBP"))));
 					assertThat(row.value().optOut()).isEqualTo(OptOutStatus.OPTED_OUT);
 				});
