@@ -1,0 +1,136 @@
+{
+  "snapshot_date": "2026-12-21",
+  "page": 2,
+  "page_size": 7,
+  "total_pages": 2,
+  "next_page": null,
+  "data": [
+    {
+      "member_id": "DEMO-009",
+      "first_name": "Peggy",
+      "last_name": "Samepair",
+      "sex": "F",
+      "birth_year": 1955,
+      "preferred_language": "en",
+      "phone": "(555) 555-0150",
+      "care_manager": "Demo Manager A.",
+      "risk_score": 2.0,
+      "open_gaps": [
+        "BCS-E"
+      ],
+      "last_contact_at": "2026-11-13T17:23:00-06:00",
+      "last_contact_outcome": "voicemail",
+      "outreach_opt_out": "N",
+      "deceased_date": null
+    },
+    {
+      "member_id": "DEMO-010",
+      "first_name": "Elizabeth",
+      "last_name": "Needsreview",
+      "sex": "F",
+      "birth_year": 1960,
+      "preferred_language": "en",
+      "phone": "(555) 555-0160",
+      "care_manager": "Demo Manager A.",
+      "risk_score": 2.0,
+      "open_gaps": [
+        "GSD"
+      ],
+      "last_contact_at": null,
+      "last_contact_outcome": null,
+      "outreach_opt_out": "N",
+      "deceased_date": null
+    },
+    {
+      "member_id": "DEMO-011",
+      "first_name": "Liz",
+      "last_name": "Needsreview",
+      "sex": "F",
+      "birth_year": 1960,
+      "preferred_language": "en",
+      "phone": "(555) 555-0160",
+      "care_manager": "Demo Manager A.",
+      "risk_score": 2.0,
+      "open_gaps": [
+        "GSD"
+      ],
+      "last_contact_at": null,
+      "last_contact_outcome": null,
+      "outreach_opt_out": "N",
+      "deceased_date": null
+    },
+    {
+      "member_id": "DEMO-012",
+      "first_name": "Demo",
+      "last_name": "Newmeasure",
+      "sex": "F",
+      "birth_year": 1960,
+      "preferred_language": "en",
+      "phone": "(555) 555-0112",
+      "care_manager": "Demo Manager A.",
+      "risk_score": 2.0,
+      "open_gaps": [
+        "GSD",
+        "CBP"
+      ],
+      "last_contact_at": "2026-12-01T10:00:00Z",
+      "last_contact_outcome": "voicemail",
+      "outreach_opt_out": "N",
+      "deceased_date": null
+    },
+    {
+      "member_id": "DEMO-013",
+      "first_name": "Demo",
+      "last_name": "Maleflag",
+      "sex": "M",
+      "birth_year": 1960,
+      "preferred_language": "en",
+      "phone": "(555) 555-0113",
+      "care_manager": "Demo Manager A.",
+      "risk_score": 2.0,
+      "open_gaps": [
+        "BCS-E"
+      ],
+      "last_contact_at": "2026-12-01T10:00:00Z",
+      "last_contact_outcome": "voicemail",
+      "outreach_opt_out": "N",
+      "deceased_date": null
+    },
+    {
+      "member_id": "DEMO-014",
+      "first_name": "Demo",
+      "last_name": "Closedbyclaim",
+      "sex": "F",
+      "birth_year": 1960,
+      "preferred_language": "en",
+      "phone": "(555) 555-0114",
+      "care_manager": "Demo Manager A.",
+      "risk_score": 2.0,
+      "open_gaps": [
+        "GSD"
+      ],
+      "last_contact_at": "2026-12-01T10:00:00Z",
+      "last_contact_outcome": "voicemail",
+      "outreach_opt_out": "N",
+      "deceased_date": null
+    },
+    {
+      "member_id": "DEMO-015",
+      "first_name": "Demo",
+      "last_name": "Blankphone",
+      "sex": "F",
+      "birth_year": 1960,
+      "preferred_language": "en",
+      "phone": "",
+      "care_manager": "Demo Manager B.",
+      "risk_score": 2.0,
+      "open_gaps": [
+        "GSD"
+      ],
+      "last_contact_at": "2026-12-01T10:00:00Z",
+      "last_contact_outcome": "voicemail",
+      "outreach_opt_out": "N",
+      "deceased_date": null
+    }
+  ]
+}
