@@ -1,12 +1,11 @@
 package com.rohit.assignment.matching;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.rohit.assignment.config.AppProperties;
+import com.rohit.assignment.util.TextUtils;
 
 import org.springframework.stereotype.Component;
 
@@ -14,24 +13,23 @@ import org.springframework.stereotype.Component;
 @Component
 public class NicknameDictionary {
 
-	private final Map<String, Set<Integer>> groupsByName = new HashMap<>();
+	private final List<Set<String>> groups;
 
 	public NicknameDictionary(AppProperties properties) {
-		List<Set<String>> groups = properties.nicknames();
-		for (int i = 0; i < groups.size(); i++) {
-			for (String name : groups.get(i)) {
-				groupsByName.computeIfAbsent(PersonKeyFactory.normalizeName(name), key -> new HashSet<>()).add(i);
-			}
-		}
+		this.groups = properties.nicknames().stream().map(NicknameDictionary::normalize).toList();
 	}
 
+	private static Set<String> normalize(Set<String> names) {
+		return names.stream().map(TextUtils::normalizeName).collect(Collectors.toUnmodifiableSet());
+	}
+
+	/** True for equal names and for names in the same nickname group. A missing name fits nobody. */
 	public boolean compatible(String first, String second) {
-		String a = PersonKeyFactory.normalizeName(first);
-		String b = PersonKeyFactory.normalizeName(second);
+		String a = TextUtils.normalizeName(first);
+		String b = TextUtils.normalizeName(second);
 		if (a.isEmpty() || b.isEmpty()) {
 			return false;
 		}
-		Set<Integer> groupsOfB = groupsByName.getOrDefault(b, Set.of());
-		return a.equals(b) || groupsByName.getOrDefault(a, Set.of()).stream().anyMatch(groupsOfB::contains);
+		return a.equals(b) || groups.stream().anyMatch(group -> group.contains(a) && group.contains(b));
 	}
 }

@@ -12,6 +12,7 @@ import com.rohit.assignment.enums.DataFlag;
 import com.rohit.assignment.enums.OptOutStatus;
 
 /** One cleaned member row. A null field means the source left it blank. */
+@lombok.Builder(builderClassName = "Builder")
 public record MemberRecord(
 		String memberId,
 		String firstName,
@@ -40,5 +41,15 @@ public record MemberRecord(
 	@Override
 	public String toString() {
 		return "MemberRecord[hidden]";
+	}
+
+	/** Lombok writes the rest of this class. */
+	public static class Builder {
+
+		/** Lombok would print every value here, and they are PHI. */
+		@Override
+		public String toString() {
+			return "MemberRecord.Builder[hidden]";
+		}
 	}
 }

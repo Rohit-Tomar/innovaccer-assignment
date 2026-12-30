@@ -15,6 +15,7 @@ import com.rohit.assignment.mapper.source.MappingResult;
 import com.rohit.assignment.mapper.source.impl.ClaimV1MapperImpl;
 import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.model.MemberRecord;
+import com.rohit.assignment.support.Members;
 import com.rohit.assignment.support.TestSettings;
 
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class MemberV1MapperTest {
 
-	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(TestSettings.load());
+	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(Members.JSON, TestSettings.load());
 
 	private MemberRecord map(Object... changes) {
 		return ((MappingResult.Valid<MemberRecord>) mapper.map(json(member("T-1", changes)))).value();
@@ -84,6 +85,7 @@ class MemberV1MapperTest {
 
 	@Test
 	void twoMappersForOneVersionStopStartup() {
-		assertThatIllegalStateException().isThrownBy(() -> new MapperRegistry(List.of(new ClaimV1MapperImpl(), new ClaimV1MapperImpl())));
+		assertThatIllegalStateException().isThrownBy(
+				() -> new MapperRegistry(List.of(new ClaimV1MapperImpl(Members.JSON), new ClaimV1MapperImpl(Members.JSON))));
 	}
 }

@@ -1,41 +1,43 @@
 package com.rohit.assignment.matching;
 
-import java.text.Normalizer;
-import java.util.Locale;
 import java.util.Optional;
 
+import com.rohit.assignment.config.AppProperties;
 import com.rohit.assignment.model.MemberHistory;
 import com.rohit.assignment.model.MemberRecord;
 import com.rohit.assignment.model.PersonKey;
-import com.rohit.assignment.util.CanonicalJson;
+import com.rohit.assignment.util.HashUtils;
+import com.rohit.assignment.util.TextUtils;
+
+import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Component;
 
 /** The only place a person key is made, so matching and locking can never disagree. */
 @Component
+@RequiredArgsConstructor
 public class PersonKeyFactory {
+
+	private final AppProperties properties;
 
 	/** No key when a part is missing. Otherwise everyone with a blank phone would look like one person. */
 	public Optional<PersonKey> create(MemberHistory member) {
-		String lastName = normalizeName(member.best(MemberRecord::lastName));
+		String lastName = TextUtils.normalizeName(member.best(MemberRecord::lastName));
 		Integer birthYear = member.best(MemberRecord::birthYear);
 		String phone = normalizePhone(member.best(MemberRecord::phone));
-		if (lastName.isEmpty() || birthYear == null || phone.length() < 10) {
+		if (lastName.isEmpty() || birthYear == null || phone.length() < properties.matching().phoneDigits()) {
 			return Optional.empty();
 		}
-		return Optional.of(new PersonKey(CanonicalJson.sha256(lastName + '|' + birthYear + '|' + phone)));
+		// Saved keys depend on this exact text, so its format must not change.
+		return Optional.of(new PersonKey(HashUtils.sha256Hex(lastName + '|' + birthYear + '|' + phone)));
 	}
 
-	/** Lower case, no accents or punctuation: "Engström" and "engstrom" are equal. */
-	static String normalizeName(String name) {
-		if (name == null) {
-			return "";
-		}
-		return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("[^\\p{L}\\p{N}]", "").toLowerCase(Locale.ROOT);
-	}
-
-	private static String normalizePhone(String phone) {
+	/** Digits only, without the country code: "+1 (555) 555-0100" and "555-555-0100" are equal. */
+	private String normalizePhone(String phone) {
 		String digits = phone == null ? "" : phone.replaceAll("\\D", "");
-		return digits.length() == 11 && digits.startsWith("1") ? digits.substring(1) : digits;
+		String countryCode = properties.matching().phoneCountryCode();
+		boolean hasCountryCode = digits.length() == countryCode.length() + properties.matching().phoneDigits()
+				&& digits.startsWith(countryCode);
+		return hasCountryCode ? digits.substring(countryCode.length()) : digits;
 	}
 }

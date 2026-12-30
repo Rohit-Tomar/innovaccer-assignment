@@ -1,14 +1,12 @@
 package com.rohit.assignment.rule.impl;
 
-import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.List;
 
 import com.rohit.assignment.enums.DataFlag;
 import com.rohit.assignment.model.GoldenRecord;
 import com.rohit.assignment.model.MemberHistory;
 import com.rohit.assignment.model.MemberRecord;
-import com.rohit.assignment.model.MemberVersion;
 import com.rohit.assignment.model.MergeContext;
 import com.rohit.assignment.rule.MergeRule;
 
@@ -20,28 +18,47 @@ public class ProfileRuleImpl implements MergeRule {
 
 	@Override
 	public void apply(MergeContext context, GoldenRecord.Builder golden) {
-		List<MemberVersion> rows = context.members();
-		BigDecimal riskScore = MemberHistory.best(rows, MemberRecord::riskScore);
-		golden.name(MemberHistory.best(rows, MemberRecord::firstName), MemberHistory.best(rows, MemberRecord::lastName))
-				.demographics(MemberHistory.best(rows, MemberRecord::sex), MemberHistory.best(rows, MemberRecord::birthYear),
-						MemberHistory.best(rows, MemberRecord::preferredLanguage), MemberHistory.best(rows, MemberRecord::phone))
-				.care(MemberHistory.best(rows, MemberRecord::careManager), riskScore);
+		applyProfile(context, golden);
+		applyLastContact(context, golden);
+		applyFlags(context, golden);
+	}
 
-		// Time and outcome come from the same row; mixing rows would invent a call that never happened.
-		MemberRecord newest = rows.stream().min(MemberHistory.NEWEST_CONTACT_FIRST).orElseThrow().member();
-		golden.lastContact(newest.lastContactAt(), newest.lastContactOutcome());
+	private static void applyProfile(MergeContext context, GoldenRecord.Builder golden) {
+		golden.firstName(context.best(MemberRecord::firstName))
+				.lastName(context.best(MemberRecord::lastName))
+				.sex(context.best(MemberRecord::sex))
+				.birthYear(context.best(MemberRecord::birthYear))
+				.preferredLanguage(context.best(MemberRecord::preferredLanguage))
+				.phone(context.best(MemberRecord::phone))
+				.careManager(context.best(MemberRecord::careManager))
+				.riskScore(context.best(MemberRecord::riskScore));
+	}
 
-		if (riskScore == null) {
-			golden.flag(DataFlag.MISSING_RISK_SCORE);
+	/** Time and outcome come from the same row; mixing rows would invent a call that never happened. */
+	private static void applyLastContact(MergeContext context, GoldenRecord.Builder golden) {
+		MemberRecord newest = context.newest(MemberHistory.NEWEST_CONTACT_FIRST);
+		golden.lastContactAt(newest.lastContactAt()).lastContactOutcome(newest.lastContactOutcome());
+	}
+
+	private static void applyFlags(MergeContext context, GoldenRecord.Builder golden) {
+		golden.dataFlags(context.newest(MemberHistory.NEWEST_SNAPSHOT_FIRST).flags());
+		if (context.best(MemberRecord::riskScore) == null) {
+			golden.dataFlag(DataFlag.MISSING_RISK_SCORE);
 		}
-		if (newest.lastContactAt() != null
-				&& newest.lastContactAt().atZone(ZoneOffset.UTC).toLocalDate().isAfter(context.snapshotDate())) {
-			golden.flag(DataFlag.CONTACT_AFTER_SNAPSHOT);
+		if (isContactedAfterSnapshot(context)) {
+			golden.dataFlag(DataFlag.CONTACT_AFTER_SNAPSHOT);
 		}
 		if (context.possibleDuplicate()) {
-			golden.flag(DataFlag.POSSIBLE_DUPLICATE);
+			golden.dataFlag(DataFlag.POSSIBLE_DUPLICATE);
 		}
-		MemberVersion latest = rows.stream().min(MemberHistory.NEWEST_SNAPSHOT_FIRST).orElseThrow();
-		latest.member().flags().forEach(golden::flag);
+	}
+
+	private static boolean isContactedAfterSnapshot(MergeContext context) {
+		MemberRecord newest = context.newest(MemberHistory.NEWEST_CONTACT_FIRST);
+		if (newest.lastContactAt() == null) {
+			return false;
+		}
+		LocalDate contactDate = newest.lastContactAt().atZone(ZoneOffset.UTC).toLocalDate();
+		return contactDate.isAfter(context.snapshotDate());
 	}
 }
