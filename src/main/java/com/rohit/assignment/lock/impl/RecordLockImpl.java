@@ -1,15 +1,15 @@
 package com.rohit.assignment.lock.impl;
 
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
 import java.util.Set;
 
 import com.rohit.assignment.config.AppProperties;
 import com.rohit.assignment.lock.RecordLock;
 import com.rohit.assignment.model.PersonKey;
+import com.rohit.assignment.util.HashUtils;
+
+import lombok.RequiredArgsConstructor;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -21,50 +21,62 @@ import org.springframework.transaction.annotation.Transactional;
  * servers without extra infrastructure, and a crash releases the locks.
  */
 @Component
+@RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
 public class RecordLockImpl implements RecordLock {
 
-	private final JdbcTemplate jdbc;
-	private final String lockTimeout;
+	private static final String MEMBER = "M";
+	private static final String PERSON = "P";
 
-	public RecordLockImpl(JdbcTemplate jdbc, AppProperties properties) {
-		this.jdbc = jdbc;
-		this.lockTimeout = properties.ingest().lockTimeout().toMillis() + "ms";
-	}
+	private final JdbcTemplate jdbc;
+	private final AppProperties properties;
 
 	@Override
 	public void lockMembers(String tenantId, Set<String> memberIds) {
-		lock('M', tenantId, memberIds);
+		lockAll(MEMBER, tenantId, memberIds);
 	}
 
 	@Override
 	public void lockPersons(String tenantId, Set<PersonKey> keys) {
-		lock('P', tenantId, keys.stream().map(PersonKey::digest).toList());
+		lockAll(PERSON, tenantId, keys.stream().map(PersonKey::digest).toList());
 	}
 
-	private void lock(char type, String tenantId, Collection<String> values) {
-		// Sorted, so two pages with the same people in a different order cannot wait for each other in a circle.
-		Long[] keys = values.stream().map(value -> hash(type, tenantId, value)).distinct().sorted().toArray(Long[]::new);
-		if (keys.length == 0) {
+	private void lockAll(String type, String tenantId, Collection<String> values) {
+		Long[] lockNumbers = sortedLockNumbers(type, tenantId, values);
+		if (lockNumbers.length == 0) {
 			return;
 		}
-		jdbc.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class, lockTimeout);
-		jdbc.query(connection -> {
-			var statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(k) FROM unnest(?) AS k");
-			statement.setArray(1, connection.createArrayOf("bigint", keys));
-			return statement;
-		}, row -> {
-		});
+		limitWaitingTime();
+		takeLocks(lockNumbers);
 	}
 
-	// The type is part of the key, so a member lock and a person lock do not share a number.
-	private static long hash(char type, String tenantId, String value) {
-		try {
-			byte[] text = (type + "\n" + tenantId + "\n" + value).getBytes(StandardCharsets.UTF_8);
-			return ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(text)).getLong();
-		}
-		catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
+	// Sorted, so two pages with the same people in a different order cannot wait for each other in a circle.
+	private static Long[] sortedLockNumbers(String type, String tenantId, Collection<String> values) {
+		return values.stream()
+				.map(value -> lockNumber(type, tenantId, value))
+				.distinct()
+				.sorted()
+				.toArray(Long[]::new);
+	}
+
+	/** Postgres locks a number, so we use the first 8 bytes of a hash. The type keeps members and persons apart. */
+	private static long lockNumber(String type, String tenantId, String value) {
+		return ByteBuffer.wrap(HashUtils.sha256(type + "\n" + tenantId + "\n" + value)).getLong();
+	}
+
+	/** Applies to the current transaction only. */
+	private void limitWaitingTime() {
+		String timeout = properties.ingest().lockTimeout().toMillis() + "ms";
+		jdbc.queryForObject("SELECT set_config('lock_timeout', ?, true)", String.class, timeout);
+	}
+
+	private void takeLocks(Long[] lockNumbers) {
+		jdbc.query(connection -> {
+			var statement = connection.prepareStatement("SELECT pg_advisory_xact_lock(k) FROM unnest(?) AS k");
+			statement.setArray(1, connection.createArrayOf("bigint", lockNumbers));
+			return statement;
+		}, row -> {
+			// The locks are the effect we want; there is no result to read.
+		});
 	}
 }
