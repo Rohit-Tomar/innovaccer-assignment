@@ -8,13 +8,13 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
-import com.rohit.assignment.mapper.source.ClaimV1Mapper;
+import com.rohit.assignment.enums.DataFlag;
+import com.rohit.assignment.enums.OptOutStatus;
 import com.rohit.assignment.mapper.source.MapperRegistry;
 import com.rohit.assignment.mapper.source.MappingResult;
-import com.rohit.assignment.mapper.source.MemberV1Mapper;
-import com.rohit.assignment.model.DataFlag;
+import com.rohit.assignment.mapper.source.impl.ClaimV1MapperImpl;
+import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.model.MemberRecord;
-import com.rohit.assignment.model.OptOutStatus;
 import com.rohit.assignment.support.TestSettings;
 
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class MemberV1MapperTest {
 
-	private final MemberV1Mapper mapper = new MemberV1Mapper(TestSettings.load());
+	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(TestSettings.load());
 
 	private MemberRecord map(Object... changes) {
 		return ((MappingResult.Valid<MemberRecord>) mapper.map(json(member("T-1", changes)))).value();
@@ -84,6 +84,6 @@ class MemberV1MapperTest {
 
 	@Test
 	void twoMappersForOneVersionStopStartup() {
-		assertThatIllegalStateException().isThrownBy(() -> new MapperRegistry(List.of(new ClaimV1Mapper(), new ClaimV1Mapper())));
+		assertThatIllegalStateException().isThrownBy(() -> new MapperRegistry(List.of(new ClaimV1MapperImpl(), new ClaimV1MapperImpl())));
 	}
 }

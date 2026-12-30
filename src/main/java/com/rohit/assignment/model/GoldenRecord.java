@@ -8,6 +8,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import com.rohit.assignment.enums.DataFlag;
+import com.rohit.assignment.enums.DoNotContactReason;
+
 /** The one trusted record of a real person. */
 public record GoldenRecord(
 		String primaryMemberId,

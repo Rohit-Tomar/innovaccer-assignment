@@ -13,7 +13,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
@@ -28,7 +27,8 @@ public record AppProperties(
 		@Valid @NotNull OptOut optOut,
 		@Valid @NotNull Claims claims,
 		@Valid @NotNull Worklist worklist,
-		@Valid @NotNull Security security,
+		@Valid @NotNull Member member,
+		@Valid @NotNull Matching matching,
 		@Valid @NotEmpty List<MeasureDefinition> measures,
 		@NotNull List<Set<String>> nicknames) {
 
@@ -44,7 +44,9 @@ public record AppProperties(
 			@NotNull Duration lockTimeout,
 			@Min(1) int transactionTimeoutSeconds,
 			@Min(0) @Max(10) int deadlockRetries,
-			@Min(1) int retryAfterSeconds) {
+			@Min(1) int retryAfterSeconds,
+			@Min(1) int batchSize,
+			@NotBlank String defaultSchemaVersion) {
 	}
 
 	public record Priority(
@@ -62,14 +64,11 @@ public record AppProperties(
 	public record Worklist(@Min(1) int defaultSize, @Min(1) int maxSize) {
 	}
 
-	public record Security(@Valid @NotEmpty List<ApiKey> apiKeys, @NotNull Set<String> publicPaths) {
+	/** What counts as a believable value in a member row. */
+	public record Member(@NotNull @PositiveOrZero BigDecimal maxRiskScore, @Min(1800) int minBirthYear, @Min(1800) int maxBirthYear) {
 	}
 
-	public record ApiKey(@NotBlank String tenant, @NotBlank @Size(min = 16) String key) {
-
-		@Override
-		public String toString() {
-			return "ApiKey[tenant=" + tenant + "]";
-		}
+	/** Phone numbers are compared by this many digits, without the country code. */
+	public record Matching(@Min(1) int phoneDigits, @NotNull String phoneCountryCode) {
 	}
 }

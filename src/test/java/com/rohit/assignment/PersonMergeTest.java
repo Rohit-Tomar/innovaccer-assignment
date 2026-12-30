@@ -8,12 +8,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 
-import com.rohit.assignment.model.DataFlag;
-import com.rohit.assignment.model.DoNotContactReason;
+import java.util.Set;
+
+import com.rohit.assignment.enums.DataFlag;
+import com.rohit.assignment.enums.DoNotContactReason;
 import com.rohit.assignment.service.GoldenRecordRebuilder;
 import com.rohit.assignment.support.IntegrationTest;
-
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

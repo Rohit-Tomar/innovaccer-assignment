@@ -14,20 +14,23 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.rohit.assignment.config.AppProperties;
-import com.rohit.assignment.mapper.source.CanonicalJson;
-import com.rohit.assignment.mapper.source.ClaimV1Mapper;
+import com.rohit.assignment.enums.DataFlag;
+import com.rohit.assignment.enums.DoNotContactReason;
 import com.rohit.assignment.mapper.source.MappingResult;
-import com.rohit.assignment.mapper.source.MemberV1Mapper;
+import com.rohit.assignment.mapper.source.impl.ClaimV1MapperImpl;
+import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.matching.PersonGroup;
 import com.rohit.assignment.model.ClaimRecord;
-import com.rohit.assignment.model.DataFlag;
-import com.rohit.assignment.model.DoNotContactReason;
 import com.rohit.assignment.model.GoldenRecord;
 import com.rohit.assignment.model.MemberHistory;
 import com.rohit.assignment.model.MemberRecord;
 import com.rohit.assignment.model.MemberVersion;
-import com.rohit.assignment.service.GoldenRecordFactory;
+import com.rohit.assignment.rule.impl.ConsentRuleImpl;
+import com.rohit.assignment.rule.impl.DeceasedRuleImpl;
+import com.rohit.assignment.rule.impl.GapRuleImpl;
+import com.rohit.assignment.rule.impl.ProfileRuleImpl;
 import com.rohit.assignment.support.TestSettings;
+import com.rohit.assignment.util.CanonicalJson;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,9 +39,9 @@ class MergeRulesTest {
 	private static final String DEC_21 = "2026-12-21";
 
 	private final AppProperties settings = TestSettings.load();
-	private final MemberV1Mapper memberMapper = new MemberV1Mapper(settings);
+	private final MemberV1MapperImpl memberMapper = new MemberV1MapperImpl(settings);
 	private final GoldenRecordFactory factory = new GoldenRecordFactory(
-			List.of(new ProfileRule(), new ConsentRule(), new DeceasedRule(), new GapRule(settings)));
+			List.of(new ProfileRuleImpl(), new ConsentRuleImpl(), new DeceasedRuleImpl(), new GapRuleImpl(settings)));
 
 	private MemberVersion row(String snapshot, Map<String, Object> member) {
 		var mapped = (MappingResult.Valid<MemberRecord>) memberMapper.map(json(member));
@@ -61,7 +64,7 @@ class MergeRulesTest {
 	}
 
 	private List<ClaimRecord> claims(String code, String date, String note) {
-		return List.of(((MappingResult.Valid<ClaimRecord>) new ClaimV1Mapper().map(json(claim("A", code, date, note)))).value());
+		return List.of(((MappingResult.Valid<ClaimRecord>) new ClaimV1MapperImpl().map(json(claim("A", code, date, note)))).value());
 	}
 
 	@Test

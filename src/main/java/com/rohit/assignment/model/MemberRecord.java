@@ -8,6 +8,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import com.rohit.assignment.enums.DataFlag;
+import com.rohit.assignment.enums.OptOutStatus;
+
 /** One cleaned member row. A null field means the source left it blank. */
 public record MemberRecord(
 		String memberId,

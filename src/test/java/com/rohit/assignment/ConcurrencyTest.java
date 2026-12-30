@@ -19,7 +19,7 @@ import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
-import com.rohit.assignment.exception.ServiceBusyException;
+import com.rohit.assignment.exception.errors.ServiceBusyException;
 import com.rohit.assignment.lock.RecordLock;
 import com.rohit.assignment.model.IngestRun;
 import com.rohit.assignment.support.IntegrationTest;

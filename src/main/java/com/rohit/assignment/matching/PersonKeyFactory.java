@@ -4,10 +4,10 @@ import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Optional;
 
-import com.rohit.assignment.mapper.source.CanonicalJson;
 import com.rohit.assignment.model.MemberHistory;
 import com.rohit.assignment.model.MemberRecord;
 import com.rohit.assignment.model.PersonKey;
+import com.rohit.assignment.util.CanonicalJson;
 
 import org.springframework.stereotype.Component;
 

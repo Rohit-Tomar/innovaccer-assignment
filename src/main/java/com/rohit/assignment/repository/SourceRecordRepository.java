@@ -3,9 +3,9 @@ package com.rohit.assignment.repository;
 import java.util.List;
 import java.util.Set;
 
+import com.rohit.assignment.enums.SourceType;
 import com.rohit.assignment.model.SaveResult;
 import com.rohit.assignment.model.SourceRecord;
-import com.rohit.assignment.model.SourceType;
 
 public interface SourceRecordRepository {
 

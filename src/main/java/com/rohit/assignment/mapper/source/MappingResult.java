@@ -1,6 +1,6 @@
 package com.rohit.assignment.mapper.source;
 
-import com.rohit.assignment.model.RejectReason;
+import com.rohit.assignment.enums.RejectReason;
 
 public sealed interface MappingResult<T> {
 

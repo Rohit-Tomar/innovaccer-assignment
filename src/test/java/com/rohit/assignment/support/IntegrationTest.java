@@ -4,14 +4,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import java.time.LocalDate;
+
+import com.rohit.assignment.enums.SourceType;
 import com.rohit.assignment.model.GoldenRecord;
 import com.rohit.assignment.model.IngestBatch;
 import com.rohit.assignment.model.IngestRun;
-import com.rohit.assignment.model.SourceType;
-import com.rohit.assignment.service.IngestionCoordinator;
+import com.rohit.assignment.service.IngestionService;
 import com.rohit.assignment.service.MemberService;
-
-import java.time.LocalDate;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,17 +44,17 @@ public abstract class IntegrationTest {
 		registry.add("spring.datasource.url", () -> POSTGRES.getJdbcUrl() + "&logServerErrorDetail=false");
 		registry.add("spring.datasource.username", POSTGRES::getUsername);
 		registry.add("spring.datasource.password", POSTGRES::getPassword);
-		registry.add("app.security.api-keys[0].tenant", () -> TENANT);
-		registry.add("app.security.api-keys[0].key", () -> KEY);
-		registry.add("app.security.api-keys[1].tenant", () -> OTHER_TENANT);
-		registry.add("app.security.api-keys[1].key", () -> OTHER_KEY);
+		registry.add("app.auth.api-keys[0].tenant", () -> TENANT);
+		registry.add("app.auth.api-keys[0].key", () -> KEY);
+		registry.add("app.auth.api-keys[1].tenant", () -> OTHER_TENANT);
+		registry.add("app.auth.api-keys[1].key", () -> OTHER_KEY);
 	}
 
 	@Autowired
 	protected JdbcTemplate jdbc;
 
 	@Autowired
-	protected IngestionCoordinator ingestion;
+	protected IngestionService ingestion;
 
 	@Autowired
 	protected MemberService members;

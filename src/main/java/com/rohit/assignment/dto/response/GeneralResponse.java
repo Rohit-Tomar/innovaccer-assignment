@@ -1,5 +1,7 @@
 package com.rohit.assignment.dto.response;
 
+import com.rohit.assignment.enums.ResponseStatus;
+
 /** The one shape of every business response, including errors. */
 public record GeneralResponse<T>(ResponseStatus status, String message, T detail) {
 

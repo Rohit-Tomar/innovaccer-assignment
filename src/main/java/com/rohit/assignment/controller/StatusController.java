@@ -1,12 +1,11 @@
 package com.rohit.assignment.controller;
 
+import com.rohit.assignment.auth.CurrentTenant;
 import com.rohit.assignment.dto.response.GeneralResponse;
 import com.rohit.assignment.dto.response.StatusResponse;
-import com.rohit.assignment.security.ApiKeyFilter;
 import com.rohit.assignment.service.StatusService;
 
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -19,7 +18,7 @@ public class StatusController {
 	}
 
 	@GetMapping("/v1/status")
-	public GeneralResponse<StatusResponse> status(@RequestAttribute(ApiKeyFilter.TENANT) String tenantId) {
+	public GeneralResponse<StatusResponse> status(@CurrentTenant String tenantId) {
 		return GeneralResponse.success("Current status", status.status(tenantId));
 	}
 }

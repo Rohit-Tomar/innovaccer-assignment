@@ -1,6 +1,6 @@
 package com.rohit.assignment.mapper.source;
 
-import com.rohit.assignment.model.SourceType;
+import com.rohit.assignment.enums.SourceType;
 
 import tools.jackson.databind.JsonNode;
 

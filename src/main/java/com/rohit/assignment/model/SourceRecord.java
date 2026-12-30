@@ -2,6 +2,8 @@ package com.rohit.assignment.model;
 
 import java.time.LocalDate;
 
+import com.rohit.assignment.enums.SourceType;
+
 import tools.jackson.databind.JsonNode;
 
 /** The original row as received. Golden records are always rebuilt from these. */

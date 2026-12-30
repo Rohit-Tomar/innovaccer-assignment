@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.rohit.assignment.enums.MatchDecision;
 import com.rohit.assignment.model.MemberHistory;
 
 import org.springframework.stereotype.Component;

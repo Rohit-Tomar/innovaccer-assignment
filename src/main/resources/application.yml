@@ -35,6 +35,7 @@ management:
         prometheus: metrics
   endpoint:
     health:
+      show-components: always # shows whether the database is up, without details
       probes:
         enabled: true
       group:
@@ -55,6 +56,8 @@ app:
     transaction-timeout-seconds: 30
     deadlock-retries: 3
     retry-after-seconds: 5
+    batch-size: 500 # rows per database batch
+    default-schema-version: v1
   priority:
     max-weeks: 12
     never-contacted-weeks: 12
@@ -67,7 +70,15 @@ app:
   worklist:
     default-size: 25
     max-size: 100
-  security:
+  member: # values outside these limits are flagged, not used
+    max-risk-score: 1000
+    min-birth-year: 1900
+    max-birth-year: 2099
+  matching:
+    phone-digits: 10
+    phone-country-code: "1"
+  auth:
+    header: X-API-Key
     api-keys:
       - tenant: ${TENANT_ID:magnolia-bay}
         key: ${API_KEY:}

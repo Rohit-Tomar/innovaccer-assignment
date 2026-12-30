@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.List;
 
 import com.rohit.assignment.mapper.source.MappingResult;
-import com.rohit.assignment.mapper.source.MemberV1Mapper;
+import com.rohit.assignment.mapper.source.impl.MemberV1MapperImpl;
 import com.rohit.assignment.model.MemberHistory;
 import com.rohit.assignment.model.MemberRecord;
 import com.rohit.assignment.model.MemberVersion;
@@ -22,7 +22,7 @@ class PersonGrouperTest {
 
 	private static final String CALL = "2026-11-13T23:23:00Z";
 
-	private final MemberV1Mapper mapper = new MemberV1Mapper(TestSettings.load());
+	private final MemberV1MapperImpl mapper = new MemberV1MapperImpl(TestSettings.load());
 	private final PersonKeyFactory keys = new PersonKeyFactory();
 	private final PersonGrouper grouper = new PersonGrouper(new PersonMatcher(new NicknameDictionary(TestSettings.load())));
 

@@ -2,8 +2,8 @@ package com.rohit.assignment.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.rohit.assignment.mapper.source.CanonicalJson;
 import com.rohit.assignment.support.Members;
+import com.rohit.assignment.util.CanonicalJson;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

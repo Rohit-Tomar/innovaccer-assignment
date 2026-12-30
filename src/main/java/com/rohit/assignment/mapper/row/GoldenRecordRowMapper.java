@@ -11,8 +11,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import com.rohit.assignment.model.DataFlag;
-import com.rohit.assignment.model.DoNotContactReason;
+import com.rohit.assignment.enums.DataFlag;
+import com.rohit.assignment.enums.DoNotContactReason;
 import com.rohit.assignment.model.GoldenRecord;
 
 import org.springframework.jdbc.core.RowMapper;

@@ -3,7 +3,12 @@ package com.rohit.assignment.exception;
 import com.rohit.assignment.config.AppProperties;
 import com.rohit.assignment.dto.response.ErrorDetail;
 import com.rohit.assignment.dto.response.GeneralResponse;
-import com.rohit.assignment.service.SqlStates;
+import com.rohit.assignment.exception.errors.InvalidRequestException;
+import com.rohit.assignment.exception.errors.MemberNotFoundException;
+import com.rohit.assignment.exception.errors.PageTooLargeException;
+import com.rohit.assignment.exception.errors.ServiceBusyException;
+import com.rohit.assignment.exception.errors.UnauthorizedException;
+import com.rohit.assignment.util.SqlStates;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +35,7 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(InvalidRequestException.class)
 	ResponseEntity<GeneralResponse<ErrorDetail>> invalid(InvalidRequestException error) {
-		return respond(HttpStatus.BAD_REQUEST, "The request is not valid", error.getMessage(), error.field());
+		return respond(HttpStatus.BAD_REQUEST, "The request is not valid", error.getCode().name(), error.getField());
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

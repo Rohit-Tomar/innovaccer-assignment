@@ -4,10 +4,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.rohit.assignment.exception.InvalidRequestException;
+import com.rohit.assignment.enums.SourceType;
+import com.rohit.assignment.enums.ErrorCode;
+import com.rohit.assignment.exception.errors.InvalidRequestException;
 import com.rohit.assignment.model.ClaimRecord;
 import com.rohit.assignment.model.MemberRecord;
-import com.rohit.assignment.model.SourceType;
 
 import org.springframework.stereotype.Component;
 
@@ -31,7 +32,7 @@ public class MapperRegistry {
 	public RecordMapper<?> get(SourceType source, String version) {
 		RecordMapper<?> mapper = mappers.get(new Key(source, version));
 		if (mapper == null) {
-			throw new InvalidRequestException("UNKNOWN_SCHEMA_VERSION", "schemaVersion");
+			throw new InvalidRequestException(ErrorCode.UNKNOWN_SCHEMA_VERSION, "schemaVersion");
 		}
 		return mapper;
 	}
