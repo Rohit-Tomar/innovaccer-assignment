@@ -15,6 +15,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.rohit.assignment.concurrency.DeadlockRetry;
+import com.rohit.assignment.concurrency.UploadLimiter;
+import com.rohit.assignment.config.AppProperties;
 import com.rohit.assignment.enums.IngestStatus;
 import com.rohit.assignment.enums.SourceType;
 import com.rohit.assignment.exception.errors.ServiceBusyException;
@@ -37,8 +40,10 @@ class IngestionServiceImplTest {
 
 	private final PageProcessor processor = mock(PageProcessor.class);
 	private final IngestRunRepository runs = mock(IngestRunRepository.class);
-	private final IngestionService coordinator = new IngestionServiceImpl(processor, mock(MapperRegistry.class), runs,
-			Clock.systemUTC(), TestSettings.load(), new SimpleMeterRegistry());
+	private final AppProperties settings = TestSettings.load();
+	private final IngestionService service = new IngestionServiceImpl(processor, mock(MapperRegistry.class), runs,
+			new UploadLimiter(settings), new DeadlockRetry(settings), new IngestionMonitor(new SimpleMeterRegistry()),
+			settings, Clock.systemUTC());
 
 	/** Both errors use the same Spring exception type, so only the SQL state can tell them apart. */
 	private static RuntimeException databaseError(String state) {
@@ -47,10 +52,11 @@ class IngestionServiceImplTest {
 
 	@Test
 	void deadlockIsRetried() {
-		IngestRun done = new IngestRun(UUID.randomUUID(), SourceType.MEMBERS, IngestStatus.SUCCESS, 0, 0, 0, 0, 0, null, Instant.now());
+		IngestRun done = IngestRun.builder().runId(UUID.randomUUID()).source(SourceType.MEMBERS)
+				.status(IngestStatus.SUCCESS).finishedAt(Instant.now()).build();
 		when(processor.process(any(), any(), any())).thenThrow(databaseError("40P01"), databaseError("40P01")).thenReturn(done);
 
-		assertThat(coordinator.ingest("t", BATCH)).isSameAs(done);
+		assertThat(service.ingest("t", BATCH)).isSameAs(done);
 		verify(processor, times(3)).process(any(), any(), any());
 	}
 
@@ -58,7 +64,7 @@ class IngestionServiceImplTest {
 	void lockTimeoutIsNotRetried() {
 		when(processor.process(any(), any(), any())).thenThrow(databaseError("55P03"));
 
-		assertThatThrownBy(() -> coordinator.ingest("t", BATCH)).isInstanceOf(ServiceBusyException.class);
+		assertThatThrownBy(() -> service.ingest("t", BATCH)).isInstanceOf(ServiceBusyException.class);
 		verify(processor, times(1)).process(any(), any(), any());
 		verify(runs).save(any(), any());
 	}
@@ -67,7 +73,7 @@ class IngestionServiceImplTest {
 	void retriesEndAfterTheConfiguredLimit() {
 		when(processor.process(any(), any(), any())).thenThrow(databaseError("40P01"));
 
-		assertThatThrownBy(() -> coordinator.ingest("t", BATCH)).isInstanceOf(ServiceBusyException.class);
+		assertThatThrownBy(() -> service.ingest("t", BATCH)).isInstanceOf(ServiceBusyException.class);
 		verify(processor, times(4)).process(any(), any(), any());
 	}
 }

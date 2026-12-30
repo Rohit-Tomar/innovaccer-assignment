@@ -4,12 +4,16 @@ import java.util.Collection;
 import java.util.UUID;
 
 import com.rohit.assignment.enums.MergeDecision;
+import com.rohit.assignment.enums.MergeReason;
 import com.rohit.assignment.repository.MergeAuditRepository;
+
+import lombok.RequiredArgsConstructor;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 public class MergeAuditRepositoryImpl implements MergeAuditRepository {
 
 	private static final String SAVE = """
@@ -21,19 +25,16 @@ public class MergeAuditRepositoryImpl implements MergeAuditRepository {
 
 	private final JdbcTemplate jdbc;
 
-	public MergeAuditRepositoryImpl(JdbcTemplate jdbc) {
-		this.jdbc = jdbc;
-	}
-
 	@Override
-	public void saveIfChanged(String tenantId, UUID runId, Collection<String> memberIds, MergeDecision decision, String rule) {
+	public void saveIfChanged(String tenantId, UUID runId, Collection<String> memberIds, MergeDecision decision,
+			MergeReason reason) {
 		jdbc.update(SAVE, statement -> {
 			var ids = statement.getConnection().createArrayOf("text", memberIds.stream().sorted().toArray());
 			statement.setString(1, tenantId);
 			statement.setObject(2, runId);
 			statement.setArray(3, ids);
 			statement.setString(4, decision.name());
-			statement.setString(5, rule);
+			statement.setString(5, reason.name());
 			statement.setString(6, decision.name());
 			statement.setString(7, tenantId);
 			statement.setArray(8, ids);
