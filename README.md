@@ -33,6 +33,11 @@ flowchart LR
 - **Traceable:** bad rows go to `dead_letter`, and every merge goes to `merge_audit`.
 - **Tenant isolation:** every table and query uses `tenant_id`, which comes from the API key.
 
+**Code layout** (`com.rohit.assignment`): `controller` → `service` → `repository`, with implementations in each `impl`
+package. `auth` turns the API key into a tenant; the rest of the code sees only the tenant. `mapper` reads source rows and
+writes responses, `matching` finds the same person, `rule` decides which value wins, `lock` and `concurrency` keep
+parallel files safe. `enums`, `exception` and `util` hold what the others share.
+
 ## Deployment
 
 App and database both run on Render's free plan in Singapore, described in [`render.yaml`](render.yaml). A push to `main`
@@ -46,7 +51,8 @@ idle, so the first request can take over a minute.
 | `TEST_API_KEY` | Optional key for a separate plan with made-up test data | Render |
 | `PORT` | HTTP port, default 8080 | Render |
 
-Business values (priority, opt-out values, measures, limits) are in `application.yml`.
+Business values (priority, opt-out values, measures, limits) are in `application.yml`. `nicknames.yml` lists common
+nicknames, such as Bob for Robert. It holds no member data, and a nickname alone never merges two people.
 
 ## Run it
 
@@ -74,6 +80,9 @@ API_KEY=your-key samples/load.sh http://localhost:8080  # in a second terminal: 
 curl -X POST http://localhost:8080/v1/worklist/search -H "X-API-Key: $API_KEY" \
   -H "Content-Type: application/json" -d '{"careManager":"Demo Manager A.","page":0,"size":10}'
 ```
+
+To check that the app is running **and** connected to its database, open `/health/readiness`: `"db":{"status":"UP"}`
+means connected, and the answer is 503 when it is not.
 
 Lookup and search use POST so that member IDs and names stay out of URLs and access logs.
 
