@@ -1,8 +1,9 @@
 package com.rohit.assignment.repository.impl;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 
 import com.rohit.assignment.config.AppProperties;
@@ -11,8 +12,13 @@ import com.rohit.assignment.model.WorklistEntry;
 import com.rohit.assignment.model.WorklistFilter;
 import com.rohit.assignment.model.WorklistPage;
 import com.rohit.assignment.repository.WorklistRepository;
+import com.rohit.assignment.util.JdbcUtils;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -20,58 +26,75 @@ import org.springframework.stereotype.Repository;
  * the formula exists. A contact in the future counts as 0 weeks.
  */
 @Repository
+@RequiredArgsConstructor
 public class WorklistRepositoryImpl implements WorklistRepository {
+
+	private static final long SECONDS_PER_WEEK = Duration.ofDays(7).toSeconds();
 
 	private static final String CALLABLE = """
 			FROM golden_record
-			WHERE tenant_id = ? AND NOT do_not_contact AND cardinality(open_gaps) > 0
+			WHERE tenant_id = :tenantId AND NOT do_not_contact AND cardinality(open_gaps) > 0
 			""";
 
 	private static final String RANKED = """
 			SELECT scored.*, risk * cardinality(open_gaps) + weeks AS priority
-			FROM (SELECT *, coalesce(risk_score, ?) AS risk,
-					CASE WHEN last_contact_at IS NULL THEN ?
-						ELSE least(?, greatest(0, floor(extract(epoch FROM (?::timestamptz - last_contact_at)) / 604800)))
+			FROM (SELECT *, coalesce(risk_score, :missingRiskScore) AS risk,
+					CASE WHEN last_contact_at IS NULL THEN :neverContactedWeeks
+						ELSE least(:maxWeeks, greatest(0,
+							floor(extract(epoch FROM (:now::timestamptz - last_contact_at)) / :secondsPerWeek)))
 					END::integer AS weeks
 				%s) scored
 			ORDER BY priority DESC, risk DESC, primary_member_id
-			LIMIT ? OFFSET ?
+			LIMIT :size OFFSET :offset
 			""";
 
-	private final JdbcTemplate jdbc;
+	private final NamedParameterJdbcTemplate jdbc;
 	private final GoldenRecordRowMapper members;
-	private final AppProperties.Priority settings;
-
-	public WorklistRepositoryImpl(JdbcTemplate jdbc, GoldenRecordRowMapper members, AppProperties properties) {
-		this.jdbc = jdbc;
-		this.members = members;
-		this.settings = properties.priority();
-	}
+	private final AppProperties properties;
 
 	@Override
 	public WorklistPage findRanked(String tenantId, WorklistFilter filter, Instant now) {
-		StringBuilder where = new StringBuilder(CALLABLE);
-		List<Object> filters = new ArrayList<>(List.of(tenantId));
-		addFilter(where, filters, " AND care_manager = ?", filter.careManager());
-		addFilter(where, filters, " AND ? = ANY (open_gaps)", filter.measure());
-		addFilter(where, filters, " AND preferred_language = ?", filter.language());
+		String callable = CALLABLE + conditions(filter);
+		SqlParameterSource parameters = parameters(tenantId, filter, now);
 
-		long total = jdbc.queryForObject("SELECT count(*) " + where, Long.class, filters.toArray());
-		List<Object> values = new ArrayList<>(List.of(settings.missingRiskScore(), settings.neverContactedWeeks(),
-				settings.maxWeeks(), now.atOffset(ZoneOffset.UTC)));
-		values.addAll(filters);
-		values.add(filter.size());
-		values.add((long) filter.page() * filter.size());
-		List<WorklistEntry> entries = jdbc.query(RANKED.formatted(where), (row, number) -> new WorklistEntry(
-				members.mapRow(row, number), row.getBigDecimal("priority").stripTrailingZeros(), row.getInt("weeks")),
-				values.toArray());
+		long total = jdbc.queryForObject("SELECT count(*) " + callable, parameters, Long.class);
+		List<WorklistEntry> entries = jdbc.query(RANKED.formatted(callable), parameters, this::toEntry);
 		return new WorklistPage(now, total, filter.page(), filter.size(), entries);
 	}
 
-	private static void addFilter(StringBuilder where, List<Object> values, String condition, String value) {
-		if (value != null) {
-			where.append(condition);
-			values.add(value);
+	/** Only fixed text goes into the SQL; the values themselves are always bound as parameters. */
+	private static String conditions(WorklistFilter filter) {
+		StringBuilder conditions = new StringBuilder();
+		if (filter.careManager() != null) {
+			conditions.append(" AND care_manager = :careManager");
 		}
+		if (filter.measure() != null) {
+			conditions.append(" AND :measure = ANY (open_gaps)");
+		}
+		if (filter.language() != null) {
+			conditions.append(" AND preferred_language = :language");
+		}
+		return conditions.toString();
+	}
+
+	private SqlParameterSource parameters(String tenantId, WorklistFilter filter, Instant now) {
+		AppProperties.Priority priority = properties.priority();
+		return new MapSqlParameterSource()
+				.addValue("tenantId", tenantId)
+				.addValue("careManager", filter.careManager())
+				.addValue("measure", filter.measure())
+				.addValue("language", filter.language())
+				.addValue("missingRiskScore", priority.missingRiskScore())
+				.addValue("neverContactedWeeks", priority.neverContactedWeeks())
+				.addValue("maxWeeks", priority.maxWeeks())
+				.addValue("now", JdbcUtils.toUtc(now))
+				.addValue("secondsPerWeek", SECONDS_PER_WEEK)
+				.addValue("size", filter.size())
+				.addValue("offset", (long) filter.page() * filter.size());
+	}
+
+	private WorklistEntry toEntry(ResultSet row, int rowNumber) throws SQLException {
+		return new WorklistEntry(members.mapRow(row, rowNumber), row.getBigDecimal("priority").stripTrailingZeros(),
+				row.getInt("weeks"));
 	}
 }

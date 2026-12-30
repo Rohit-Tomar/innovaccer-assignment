@@ -5,18 +5,17 @@ import com.rohit.assignment.model.GoldenRecord;
 import com.rohit.assignment.repository.GoldenRecordRepository;
 import com.rohit.assignment.service.MemberService;
 
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class MemberServiceImpl implements MemberService {
 
 	private final GoldenRecordRepository goldenRecords;
 
-	public MemberServiceImpl(GoldenRecordRepository goldenRecords) {
-		this.goldenRecords = goldenRecords;
-	}
-
-	/** Any member ID of a merged person finds the same record. */
+	@Override
 	public GoldenRecord find(String tenantId, String memberId) {
 		return goldenRecords.findByAnyMemberId(tenantId, memberId).orElseThrow(MemberNotFoundException::new);
 	}

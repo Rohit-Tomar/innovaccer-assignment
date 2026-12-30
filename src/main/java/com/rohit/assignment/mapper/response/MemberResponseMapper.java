@@ -1,25 +1,17 @@
 package com.rohit.assignment.mapper.response;
 
-import java.util.Collection;
-import java.util.List;
-
 import com.rohit.assignment.dto.response.MemberResponse;
 import com.rohit.assignment.model.GoldenRecord;
 
-import org.springframework.stereotype.Component;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
 
-@Component
-public class MemberResponseMapper {
+@Mapper(componentModel = "spring", uses = EnumNames.class, unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface MemberResponseMapper {
 
-	public MemberResponse toResponse(GoldenRecord record) {
-		return new MemberResponse(record.primaryMemberId(), record.memberIds(), record.firstName(), record.lastName(),
-				record.sex(), record.birthYear(), record.preferredLanguage(), record.phone(), record.careManager(),
-				record.riskScore(), record.openGaps(), record.closedGaps(), record.unknownGaps(), record.lastContactAt(),
-				record.lastContactOutcome(), record.doNotContact(), names(record.doNotContactReasons()),
-				record.deceasedDate(), names(record.dataFlags()), record.snapshotDate());
-	}
-
-	private static List<String> names(Collection<? extends Enum<?>> values) {
-		return values.stream().map(Enum::name).sorted().toList();
-	}
+	// doNotContact() is calculated and not a record component, so MapStruct cannot find it by itself.
+	@Mapping(target = "memberId", source = "primaryMemberId")
+	@Mapping(target = "doNotContact", expression = "java(member.doNotContact())")
+	MemberResponse toResponse(GoldenRecord member);
 }
