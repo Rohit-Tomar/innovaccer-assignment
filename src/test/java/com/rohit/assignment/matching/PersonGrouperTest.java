@@ -78,6 +78,13 @@ class PersonGrouperTest {
 	}
 
 	@Test
+	void keyIgnoresAccentsAndSpacesButNotDigits() {
+		var key = keys.create(person("A", "Ana", CALL, "last_name", "Engström"));
+		assertThat(keys.create(person("A", "Ana", CALL, "last_name", " ENGSTROM "))).isEqualTo(key);
+		assertThat(keys.create(person("A", "Ana", CALL, "last_name", "Engstrom2"))).isNotEqualTo(key);
+	}
+
+	@Test
 	void missingPartGivesNoPersonKey() {
 		assertThat(keys.create(person("A", "Ana", CALL))).isPresent();
 		assertThat(keys.create(person("A", "Ana", CALL, "phone", " "))).isEmpty();

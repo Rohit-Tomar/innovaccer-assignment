@@ -31,7 +31,7 @@ public class PersonKeyFactory {
 		if (name == null) {
 			return "";
 		}
-		return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("[^\\p{L}]", "").toLowerCase(Locale.ROOT);
+		return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("[^\\p{L}\\p{N}]", "").toLowerCase(Locale.ROOT);
 	}
 
 	private static String normalizePhone(String phone) {
