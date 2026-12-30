@@ -6,8 +6,12 @@ services:
     region: singapore
     branch: main
     autoDeployTrigger: commit
-    healthCheckPath: /api/health
+    healthCheckPath: /health/readiness
     envVars:
+      - key: TENANT_ID
+        value: magnolia-bay
+      - key: API_KEY
+        generateValue: true
       - key: DB_HOST
         fromDatabase:
           name: innovaccer-assignment-db

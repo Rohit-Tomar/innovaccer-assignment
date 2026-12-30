@@ -1,0 +1,41 @@
+package com.rohit.assignment.model;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/** One cleaned member row. A null field means the source left it blank. */
+public record MemberRecord(
+		String memberId,
+		String firstName,
+		String lastName,
+		String sex,
+		Integer birthYear,
+		String preferredLanguage,
+		String phone,
+		String careManager,
+		BigDecimal riskScore,
+		List<String> openGaps,
+		Instant lastContactAt,
+		String lastContactOutcome,
+		OptOutStatus optOut,
+		boolean deceased,
+		LocalDate deceasedDate,
+		Set<DataFlag> flags) {
+
+	/** How many optional fields are filled, used only to break ties. */
+	public int completeness() {
+		return (int) Stream.of(firstName, lastName, sex, birthYear, preferredLanguage, phone, careManager, riskScore,
+				lastContactAt, lastContactOutcome, deceasedDate).filter(Objects::nonNull).count();
+	}
+
+	/** Hides PHI, so an accidental log line cannot leak it. */
+	@Override
+	public String toString() {
+		return "MemberRecord[hidden]";
+	}
+}

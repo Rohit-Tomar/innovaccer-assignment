@@ -2,14 +2,77 @@ spring:
   application:
     name: assignment
   config:
-    import: optional:file:.env[.properties]
+    import:
+      - optional:file:.env[.properties]
+      - classpath:nicknames.yml
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:postgres}
+    # logServerErrorDetail=false: Postgres error details can contain member IDs.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:postgres}?logServerErrorDetail=false
     username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}
     hikari:
       connection-timeout: 15000
       maximum-pool-size: 5
+  jackson:
+    deserialization:
+      use-big-decimal-for-floats: true
+  mvc:
+    log-resolved-exception: false # exception messages can contain request values
 
 server:
   port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+app:
+  ingest:
+    max-rows: 250
+    max-body: 1MB
+    max-parallel: 3 # below the connection pool size, so reads always have a connection
+    lock-timeout: 10s
+    transaction-timeout-seconds: 30
+    deadlock-retries: 3
+    retry-after-seconds: 5
+  priority:
+    max-weeks: 12
+    never-contacted-weeks: 12
+    missing-risk-score: 0
+  opt-out: # any other non-blank value means "do not contact"
+    opted-out-values: ["Y", "YES", "TRUE", "1"]
+    opted-in-values: ["N", "NO", "FALSE", "0"]
+  claims:
+    closing-notes: ["closes_gap"]
+  worklist:
+    default-size: 25
+    max-size: 100
+  security:
+    api-keys:
+      - tenant: ${TENANT_ID:magnolia-bay}
+        key: ${API_KEY:}
+    public-paths: ["/", "/admin", "/health", "/health/liveness", "/health/readiness", "/metrics"]
+  measures: # every window ends on 31 December of the measure year
+    - code: GSD
+      window-start: { year-offset: 0, month-day: "01-01" }
+    - code: BCS-E
+      window-start: { year-offset: -2, month-day: "10-01" }
+      expected-sex: F

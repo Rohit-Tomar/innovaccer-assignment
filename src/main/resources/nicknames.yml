@@ -1,0 +1,26 @@
+# Each line is one group of first names that can belong to the same person.
+# A name may appear in several groups (Alex: Alejandro or Alexander).
+app:
+  nicknames:
+    - [alejandro, alex, ale]
+    - [alexander, alex, xander]
+    - [alexandra, alex, sandra]
+    - [beatriz, bea, betty]
+    - [clifford, cliff]
+    - [curtis, curt]
+    - [dolores, lola]
+    - [elizabeth, liz, lizzie, beth, betty, eliza]
+    - [francisco, frank, paco, pancho]
+    - [guadalupe, lupe]
+    - [harold, harry, hal]
+    - [jonathan, jon, john]
+    - [katherine, kate, katie, kathy]
+    - [margaret, peggy, maggie, meg]
+    - [michael, mike, mikey]
+    - [patricia, pat, patty, trish]
+    - [raymond, ray]
+    - [robert, bob, rob, bobby]
+    - [stanley, stan]
+    - [vernon, vern]
+    - [walter, walt]
+    - [william, bill, will, billy]
